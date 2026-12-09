@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metropolitan Fitness Club · PT 예약</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@200;300;400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ebece6;--ink:#000;--dark:#4c4a4d;--text:#333433;--line:#d4d5ce;--soft:#f5f5f1;--red:#c8102e}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Jost","Noto Sans KR",sans-serif;font-weight:300;letter-spacing:.01em;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased}
+b,strong{font-weight:500}
+button,input,select{font:inherit;letter-spacing:inherit}
+button{cursor:pointer;border:0;background:var(--dark);color:#fff;padding:11px 26px;border-radius:56px;transition:background .2s,color .2s,transform .1s}
+button:hover{background:#000}
+button:active{transform:scale(.98)}
+button.sec{background:#fff;color:var(--text)}
+button.sec:hover{background:var(--dark);color:#fff}
+button.danger{background:transparent;color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+button.danger:hover{background:var(--red);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+input,select{border:0;padding:13px 20px;border-radius:56px;width:100%;max-width:380px;background:#fff;color:var(--text);outline:none;box-shadow:inset 0 0 0 1px transparent;transition:box-shadow .2s}
+input:focus,select:focus{box-shadow:inset 0 0 0 1px var(--dark)}
+label{display:block;margin:22px 0 8px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#77776f}
+h1{font-size:52px;font-weight:200;letter-spacing:-.01em;margin:0 0 28px;color:var(--ink);line-height:1.1}
+h2{font-size:28px;font-weight:300;color:var(--ink);margin:44px 0 14px}
+.eyebrow{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:#77776f;margin-bottom:10px}
+
+/* login hero */
+.hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#e9e9e4;padding:24px;
+ background:radial-gradient(ellipse at 50% 35%,#3a3c41 0%,#16171b 55%,#07080a 100%)}
+.hero .logo{position:absolute;top:34px;left:0;right:0;color:#e9e9e4}
+.hero .eyebrow{color:#bdbdb6}
+.hero h1{font-size:clamp(48px,9vw,120px);color:#e9e9e4;font-weight:200;margin:6px 0 18px}
+.hero p{max-width:520px;line-height:1.7;color:#bdbdb6;margin:0 0 44px}
+.hero .row{justify-content:center;gap:14px}
+.hero button{background:#fff;color:var(--text);padding:16px 40px;min-width:170px}
+.hero button:hover{background:var(--dark);color:#fff}
+.logo{font-family:"Jost",sans-serif;font-weight:300;font-size:22px;letter-spacing:.42em;text-transform:lowercase;text-align:center}
+
+/* app shell */
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:92px;padding:0 40px;position:sticky;top:0;background:rgba(235,236,230,.92);backdrop-filter:blur(8px);z-index:5}
+.top .who{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#77776f}
+.top .right{text-align:right}
+.layout{display:flex;gap:24px;padding:0 40px 60px}
+.side{width:220px;flex-shrink:0;padding-top:8px;position:sticky;top:92px;align-self:flex-start}
+.side a{display:block;padding:12px 22px;margin-bottom:4px;color:var(--text);cursor:pointer;border-radius:56px;transition:background .2s}
+.side a:hover{background:rgba(255,255,255,.6)}
+.side a.on{background:var(--dark);color:#fff}
+.main{flex:1;min-width:0}
+.panel{background:var(--soft);border-radius:28px;padding:48px 52px;min-height:70vh}
+.tabs{display:inline-flex;gap:4px;background:#fff;border-radius:56px;padding:5px;margin-bottom:24px}
+.tabs a{padding:9px 22px;border-radius:56px;cursor:pointer;color:var(--text)}
+.tabs a.on{background:var(--dark);color:#fff}
+.dot{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:8px;border-radius:20px;
+ background:var(--red);color:#fff;font-style:normal;font-size:11px;font-weight:500;vertical-align:2px;animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(200,16,46,.55)}70%{box-shadow:0 0 0 8px rgba(200,16,46,0)}100%{box-shadow:0 0 0 0 rgba(200,16,46,0)}}
+.new{display:inline-block;margin-left:6px;padding:3px 9px;border-radius:20px;background:var(--red);color:#fff;font-size:11px;font-weight:500;letter-spacing:.08em}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.chip{padding:10px 22px;border-radius:56px;background:#fff;color:var(--text);cursor:pointer;user-select:none;transition:background .2s,color .2s}
+.chip:hover{background:#e2e3dc}
+.chip.on{background:var(--dark);color:#fff}
+.chip.dis{opacity:.35;cursor:not-allowed;text-decoration:line-through;background:transparent}
+.chip.dis:hover{background:transparent}
+
+/* tables */
+.scroll{overflow-x:auto;background:#fff;border-radius:24px;padding:10px 14px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:12px 12px;text-align:left;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+th{font-weight:400;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#77776f}
+.tt th,.tt td,.grid th,.grid td{border:1px solid #ecece7}
+.tt tr:first-child th,.grid tr:first-child th{border-top:0}
+.tt td{height:44px;min-width:120px;max-width:140px;padding:3px 6px;vertical-align:top}
+.tt td.h{min-width:64px;color:#77776f;font-size:13px}
+.cell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:4px;background:var(--bg);border-radius:20px;padding:3px 4px 3px 10px;margin-bottom:3px}
+.cell span{overflow:hidden;text-overflow:ellipsis}
+.cell.me{background:var(--dark);color:#fff;font-weight:500}
+.cell button,.add{padding:0 8px;font-size:13px;background:none;color:#999;border-radius:20px}
+.cell button:hover{background:var(--red);color:#fff}
+.cell.me button{color:#ddd}
+.add{opacity:0;transition:opacity .15s}
+.tt td:hover .add{opacity:1}
+.add:hover{background:var(--dark);color:#fff}
+.now{background:rgba(200,16,46,.04)}
+.nowline{box-shadow:inset 0 2px 0 var(--red)}
+.grid td.cell2{height:34px;text-align:center;cursor:pointer;user-select:none;min-width:64px;font-size:12px;letter-spacing:.08em}
+.on-c{background:#fff;color:var(--text)}.off-c{background:#d9dad3;color:#88887f}.bk-c{background:var(--dark);color:#fff;cursor:not-allowed!important}
+
+/* misc */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.card{background:#fff;border-radius:24px;padding:28px;transition:transform .2s}
+.card:hover{transform:translateY(-3px)}
+.card b{font-size:40px;font-weight:200;display:block;color:var(--ink);margin:6px 0}
+.card small{color:#77776f}
+.bar{background:var(--dark);height:10px;border-radius:10px;display:inline-block;vertical-align:middle}
+.modal{position:fixed;inset:0;background:rgba(10,10,12,.55);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:9}
+.modal>div{background:var(--soft);padding:40px;max-width:460px;width:92%;border-radius:28px}
+.modal h2{margin-top:0}
+.modal input,.modal select{max-width:none}
+.msg{padding:18px 24px;background:#fff;border-radius:20px;margin:10px 0 20px;line-height:1.6}
+.st{padding:4px 12px;font-size:12px;border-radius:20px;background:var(--bg)}
+@media(max-width:800px){.top{padding:0 16px;height:72px}.top .who{visibility:hidden}.top button{padding:9px 18px;font-size:14px}.layout{flex-direction:column;padding:0 12px 40px;gap:12px}
+ .side{width:100%;position:static;display:flex;overflow-x:auto;gap:4px}.side a{white-space:nowrap;margin:0}
+ .panel{padding:28px 20px;border-radius:20px}h1{font-size:34px}.logo{font-size:17px;letter-spacing:.3em}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const SPORTS=["헬스","수영","골프","필라테스"];
+const H0=6,H1=21;
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,"0");
+const fmt=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const DOW="일월화수목금토";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const seed=[["김민준","헬스","웨이트·체형교정"],["이서준","헬스","다이어트"],["박도윤","헬스","근력 증진"],["최시우","헬스","재활운동"],
+["정하준","수영","자유형"],["강지호","수영","접영·배영"],["조예준","수영","초급 강습"],["윤서연","수영","아쿠아 피트니스"],
+["한지우","필라테스","기구 필라테스"],["오하윤","필라테스","산전·산후"],["서민재","골프","스윙 교정"],["임준영","골프","숏게임"]];
+let db=JSON.parse(localStorage.ptdb||"null")||{
+ trainers:seed.map((t,i)=>({id:i+1,name:t[0],sport:t[1],spec:t[2]})),
+ bookings:[],blocks:[],emails:[],settings:{adminEmail:"",smtpUser:"",smtpPw:""},seq:100};
+const save=()=>localStorage.ptdb=JSON.stringify(db);
+const S={role:sessionStorage.role||null,tab:null,sport:"전체",week:0,trainer:1,
+ g:{sport:"헬스",tid:null,date:null,hour:null},filter:"전체",bf:"전체",look:null};
+
+const tname=id=>(db.trainers.find(t=>t.id==id)||{name:"(삭제됨)"}).name;
+const active=b=>b.status!=="취소";
+const isPast=(date,h)=>new Date(`${date}T${pad(h)}:00:00`)<new Date();
+const taken=(tid,date,h)=>db.bookings.find(b=>b.trainerId==tid&&b.date==date&&b.hour==h&&b.status!=="취소"&&b.status!=="완료"||b.trainerId==tid&&b.date==date&&b.hour==h&&b.status==="완료");
+const blocked=(tid,date,h)=>db.blocks.includes(`${tid}|${date}|${h}`);
+
+const newCount=()=>db.bookings.filter(b=>b.status==="확인대기"&&!b.seen).length;
+function updateTitle(){const n=S.role==="admin"?newCount():0;document.title=(n?`(${n}) `:"")+"Metropolitan Fitness Club · PT 예약"}
+window.addEventListener("storage",e=>{if(e.key!=="ptdb"||!e.newValue)return;db=JSON.parse(e.newValue);
+ if(S.role==="admin"&&view!=="guest"&&!document.querySelector(".modal"))render()});
+const MAIL_TITLE={request:"예약 요청 알림",confirm:"예약 확정",reject:"예약 거절 안내",test:"테스트 메일"};
+async function mail(type,b={}){
+ const booking={...b,trainer:b.trainerId?tname(b.trainerId):""};
+ const log={time:new Date().toLocaleString("ko-KR"),to:type==="request"||type==="test"?"운영자":b.email||"(없음)",subject:MAIL_TITLE[type],status:"발송중",reason:""};
+ db.emails.unshift(log);save();
+ try{const r=await fetch("/api/mail",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type,booking})});
+  const j=await r.json();log.status=j.ok?"발송완료":"실패";log.reason=j.ok?"":j.reason||"";if(j.to)log.to=j.to;
+ }catch(e){log.status="실패";log.reason="서버에 연결할 수 없음 (로컬 파일로 열면 발송되지 않습니다)"}
+ save();if(S.tab==="예약 확인"&&!document.querySelector(".modal"))render();
+ return log;
+}
+function modal(html){const m=document.createElement("div");m.className="modal";m.innerHTML=`<div>${html}</div>`;
+ m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m);return m}
+function confirmBox(text,fn){const m=modal(`<p>${text}</p><div class=row><button id=y>확인</button><button class=sec id=n>닫기</button></div>`);
+ m.querySelector("#y").onclick=()=>{m.remove();fn()};m.querySelector("#n").onclick=()=>m.remove()}
+
+const MENUS={guest:["PT 예약","내 예약 조회","강사 소개"],trainer:["주간 시간표","예약 관리"],
+ admin:["주간 시간표","예약 확인","대시보드","전체 예약","강사 관리","운영 설정"]};
+let view="guest";
+function render(){
+ const app=$("#app");
+ if(!S.role){app.innerHTML=`<div class=hero><div class=logo>metropolitan</div><div class=eyebrow>Metropolitan Fitness Club</div><h1>Personal Training</h1>
+  <p>헬스 · 수영 · 골프 · 필라테스<br>당신만을 위한 단 하나의 트레이닝을 예약하세요.</p>
+  <div class=row><button data-r=guest>투숙객</button><button data-r=trainer>강사</button><button data-r=admin>운영자</button></div></div>`;
+  app.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{S.role=sessionStorage.role=b.dataset.r;view=S.role;S.tab=null;render()});return}
+ if(S.role!=="admin")view=S.role;
+ const menus=MENUS[view];if(!menus.includes(S.tab))S.tab=menus[0];
+ const label={guest:"투숙객",trainer:"강사",admin:"운영자"}[S.role];
+ const nc=S.role==="admin"?newCount():0;updateTitle();
+ app.innerHTML=`<div class=top><div class=who>${label} 로그인</div><div class=logo>metropolitan</div><div class=right><button class=sec id=out>로그아웃</button></div></div>
+  <div class=layout><div class=side>
+  ${menus.map(m=>`<a class="${m==S.tab?"on":""}" data-m="${m}">${m}${m==="예약 확인"&&nc?`<i class=dot>${nc}</i>`:""}</a>`).join("")}
+  </div><div class=main>
+  ${S.role==="admin"?`<div class=tabs>${[["guest","투숙객"],["trainer","강사"],["admin","운영자"]].map(v=>`<a class="${view==v[0]?"on":""}" data-v=${v[0]}>${v[1]} 화면${v[0]==="admin"&&view!=="admin"&&nc?`<i class=dot>${nc}</i>`:""}</a>`).join("")}</div>`:""}
+  <div id=page class=panel></div></div></div>`;
+ app.querySelectorAll("[data-m]").forEach(a=>a.onclick=()=>{S.tab=a.dataset.m;render()});
+ app.querySelectorAll("[data-v]").forEach(a=>a.onclick=()=>{view=a.dataset.v;S.tab=null;render()});
+ $("#out").onclick=()=>{S.role=null;delete sessionStorage.role;render()};
+ const fn=PAGES[view][S.tab];$("#page").innerHTML=`<div class=eyebrow>${{guest:"Guest",trainer:"Trainer",admin:"Operator"}[view]}</div><h1>${S.tab}</h1>`;fn($("#page"));
+}
+
+/* ---------- guest ---------- */
+function guestBook(p){
+ const g=S.g;const ts=db.trainers.filter(t=>t.sport===g.sport);
+ if(!ts.find(t=>t.id==g.tid))g.tid=ts[0]?.id||null;
+ const days=[...Array(14)].map((_,i)=>addDays(new Date(),i));
+ if(!g.date)g.date=fmt(days[0]);
+ p.innerHTML+=`<label>종목</label><div class=row>${SPORTS.map(s=>`<span class="chip ${s==g.sport?"on":""}" data-s=${s}>${s}</span>`).join("")}</div>
+ <label>강사</label><div class=row>${ts.map(t=>`<span class="chip ${t.id==g.tid?"on":""}" data-t=${t.id}>${esc(t.name)}</span>`).join("")||"강사가 없습니다"}</div>
+ <label>날짜</label><div class=row>${days.map(d=>`<span class="chip ${fmt(d)==g.date?"on":""}" data-d=${fmt(d)}>${d.getMonth()+1}/${d.getDate()}(${DOW[d.getDay()]})</span>`).join("")}</div>
+ <label>시간</label><div class=row>${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;const dis=!g.tid||isPast(g.date,h)||blocked(g.tid,g.date,h)||taken(g.tid,g.date,h);
+  return `<span class="chip ${dis?"dis":""} ${g.hour===h?"on":""}" data-h=${h} ${dis?"data-x=1":""}>${pad(h)}:00</span>`}).join("")}</div>
+ <label>이름</label><input id=nm><label>연락처</label><input id=ph placeholder="010-0000-0000"><label>이메일</label><input id=em type=email>
+ <div class=row><button id=go>예약하기</button></div>`;
+ const rr=()=>{render()};
+ p.querySelectorAll("[data-s]").forEach(e=>e.onclick=()=>{g.sport=e.dataset.s;g.tid=null;g.hour=null;rr()});
+ p.querySelectorAll("[data-t]").forEach(e=>e.onclick=()=>{g.tid=+e.dataset.t;g.hour=null;rr()});
+ p.querySelectorAll("[data-d]").forEach(e=>e.onclick=()=>{g.date=e.dataset.d;g.hour=null;rr()});
+ p.querySelectorAll("[data-h]").forEach(e=>e.onclick=()=>{if(e.dataset.x)return;
+  const keep=["nm","ph","em"].map(i=>$("#"+i).value);g.hour=+e.dataset.h;rr();["nm","ph","em"].forEach((i,k)=>$("#"+i).value=keep[k])});
+ $("#go").onclick=()=>{const nm=$("#nm").value.trim(),ph=$("#ph").value.trim(),em=$("#em").value.trim();
+  if(!g.tid||g.hour==null||!nm||!ph||!em)return alert("시간과 이름·연락처·이메일을 모두 입력하세요.");
+  if(taken(g.tid,g.date,g.hour))return alert("이미 예약된 시간입니다.");
+  db.bookings.push({id:db.seq++,trainerId:g.tid,sport:g.sport,name:nm,phone:ph,email:em,date:g.date,hour:g.hour,status:"확인대기"});
+  save();mail("request",db.bookings[db.bookings.length-1]);g.hour=null;
+  const m=modal(`<h2>예약 요청 완료</h2><p>아직 예약이 확정된 것이 아닙니다.<br>운영자 확인 후 확정 메일이 발송됩니다.</p><button id=ok>확인</button>`);
+  m.querySelector("#ok").onclick=()=>{m.remove();render()}};
+}
+function guestLookup(p){
+ const L=S.look||{};
+ p.innerHTML+=`<label>이름</label><input id=nm value="${esc(L.nm||"")}"><label>연락처</label><input id=ph value="${esc(L.ph||"")}"><div class=row><button id=q>조회</button></div><div id=res></div>`;
+ const show=()=>{if(!S.look)return;const r=db.bookings.filter(b=>b.name===S.look.nm&&b.phone===S.look.ph);
+  $("#res").innerHTML=r.length?`<table><tr><th>날짜</th><th>시간</th><th>강사</th><th>상태</th><th></th></tr>${r.map(b=>`<tr><td>${b.date}</td><td>${pad(b.hour)}:00</td><td>${esc(tname(b.trainerId))}</td><td>${b.status}</td>
+  <td>${b.status==="예약"||b.status==="확인대기"?`<button class=danger data-c=${b.id}>취소</button>`:""}</td></tr>`).join("")}</table>`:"<p>예약 내역이 없습니다.</p>";
+  document.querySelectorAll("[data-c]").forEach(e=>e.onclick=()=>confirmBox("예약을 취소할까요?",()=>{db.bookings.find(b=>b.id==e.dataset.c).status="취소";save();show()}))};
+ $("#q").onclick=()=>{S.look={nm:$("#nm").value.trim(),ph:$("#ph").value.trim()};show()};show();
+}
+function trainerList(p){
+ p.innerHTML+=`<div class=cards>${db.trainers.map(t=>`<div class=card><b>${esc(t.name)}</b>${t.sport}<br><small>${esc(t.spec)}</small></div>`).join("")}</div>`;
+}
+
+/* ---------- timetable ---------- */
+function weekDays(){const s=addDays(new Date(),S.week*7);return[...Array(7)].map((_,i)=>addDays(s,i))}
+function timetable(p,asTrainer){
+ const days=weekDays();const now=new Date();
+ const bs=db.bookings.filter(b=>active(b)&&b.status!=="완료"||b.status==="완료");
+ p.innerHTML+=`<div class=row>${!asTrainer?["전체",...SPORTS].map(s=>`<span class="chip ${S.sport==s?"on":""}" data-f=${s}>${s}</span>`).join("")+"<span style='flex:1'></span>":""}
+ <button class=sec id=pv>이전 주</button><button class=sec id=td>오늘</button><button class=sec id=nx>다음 주</button></div>
+ ${asTrainer?`<div class=row><label style="margin:0">강사</label><select id=tr style="width:auto">${db.trainers.map(t=>`<option value=${t.id} ${t.id==S.trainer?"selected":""}>${esc(t.name)} 강사</option>`).join("")}</select></div>`:""}
+ <div class=scroll><table class=tt><tr><th></th>${days.map(d=>`<th>${d.getMonth()+1}/${d.getDate()}(${DOW[d.getDay()]})</th>`).join("")}</tr>
+ ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr><td class=h>${pad(h)}:00</td>${days.map(d=>{const ds=fmt(d);
+  const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(asTrainer||S.sport==="전체"||b.sport===S.sport));
+  const cur=ds==fmt(now)&&h==now.getHours();
+  return `<td class="${cur?"nowline now":""}">${list.map(b=>{const me=asTrainer&&b.trainerId==S.trainer;
+   return `<div class="cell ${me?"me":""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${b.status==="확인대기"?"⏳":""}${esc(tname(b.trainerId))}·${esc(b.name)}</span>${!asTrainer||me?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
+   ${!isPast(ds,h)?`<button class=add data-a="${ds}|${h}">＋</button>`:""}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
+ p.querySelectorAll("[data-f]").forEach(e=>e.onclick=()=>{S.sport=e.dataset.f;render()});
+ $("#pv").onclick=()=>{S.week--;render()};$("#nx").onclick=()=>{S.week++;render()};$("#td").onclick=()=>{S.week=0;render()};
+ if(asTrainer)$("#tr").onchange=e=>{S.trainer=+e.target.value;render()};
+ p.querySelectorAll("[data-x]").forEach(e=>e.onclick=()=>confirmBox("이 예약을 취소할까요?",()=>{db.bookings.find(b=>b.id==e.dataset.x).status="취소";save();render()}));
+ p.querySelectorAll("[data-a]").forEach(e=>e.onclick=()=>{const[ds,h]=e.dataset.a.split("|");addLesson(ds,+h,asTrainer)});
+}
+function addLesson(ds,h,asTrainer){
+ const ts=asTrainer?db.trainers.filter(t=>t.id==S.trainer):db.trainers;
+ const m=modal(`<h2>${ds} ${pad(h)}:00 강습 등록</h2><label>강사</label><select id=t>${ts.map(t=>`<option value=${t.id}>${esc(t.name)} (${t.sport})</option>`).join("")}</select>
+  <label>회원 이름</label><input id=n><label>연락처</label><input id=p><div class=row><button id=ok>등록</button><button class=sec id=no>닫기</button></div>`);
+ m.querySelector("#no").onclick=()=>m.remove();
+ m.querySelector("#ok").onclick=()=>{const tid=+m.querySelector("#t").value,n=m.querySelector("#n").value.trim();
+  if(!n)return alert("회원 이름을 입력하세요.");if(taken(tid,ds,h))return alert("이미 예약된 시간입니다.");
+  db.bookings.push({id:db.seq++,trainerId:tid,sport:db.trainers.find(t=>t.id==tid).sport,name:n,phone:m.querySelector("#p").value,email:"",date:ds,hour:h,status:"예약"});
+  save();m.remove();render()};
+}
+
+/* ---------- trainer ---------- */
+function onoff(p){
+ const days=weekDays();let painting=null;
+ p.innerHTML+=`<h2>근무 ON/OFF 스케줄</h2><p>클릭 또는 드래그로 전환합니다. OFF 시간은 투숙객이 예약할 수 없습니다.</p>
+ <div class=row><button class=sec id=allon>이 주 전체 ON</button><button class=sec id=alloff>이 주 전체 OFF</button></div>
+ <div class=scroll><table class=grid><tr><th></th>${days.map(d=>`<th>${d.getMonth()+1}/${d.getDate()}(${DOW[d.getDay()]})</th>`).join("")}</tr>
+ ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr><th>${pad(h)}</th>${days.map(d=>{const ds=fmt(d),k=`${S.trainer}|${ds}|${h}`;
+  const bk=taken(S.trainer,ds,h);const off=db.blocks.includes(k);
+  return `<td class="cell2 ${bk?"bk-c":off?"off-c":"on-c"}" data-k="${k}" ${bk?"data-b=1":""}>${bk?"예약":off?"OFF":"ON"}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
+ const set=(td,off)=>{if(td.dataset.b)return;const k=td.dataset.k;const has=db.blocks.includes(k);
+  if(off&&!has)db.blocks.push(k);if(!off&&has)db.blocks=db.blocks.filter(x=>x!==k);
+  td.className="cell2 "+(off?"off-c":"on-c");td.textContent=off?"OFF":"ON"};
+ p.querySelectorAll("[data-k]").forEach(td=>{
+  td.onmousedown=e=>{e.preventDefault();if(td.dataset.b)return;painting=!db.blocks.includes(td.dataset.k);set(td,painting)};
+  td.onmouseover=()=>{if(painting!==null)set(td,painting)}});
+ document.onmouseup=()=>{if(painting!==null){painting=null;save()}};
+ const all=off=>{p.querySelectorAll("[data-k]").forEach(td=>{if(!isPast(td.dataset.k.split("|")[1],+td.dataset.k.split("|")[2]))set(td,off)});save()};
+ $("#allon").onclick=()=>all(false);$("#alloff").onclick=()=>all(true);
+}
+function bookingTable(list,actions){
+ return list.length?`<div class=scroll><table><tr><th>날짜</th><th>시간</th><th>강사</th><th>회원</th><th>연락처</th><th>상태</th><th></th></tr>${list.map(b=>`<tr><td>${b.date}</td><td>${pad(b.hour)}:00</td>
+ <td>${esc(tname(b.trainerId))}</td><td>${esc(b.name)}</td><td>${esc(b.phone)}</td><td><span class=st>${b.status}</span>${b.status==="확인대기"&&!b.seen?" <span class=new>NEW</span>":""}</td><td>${actions(b)}</td></tr>`).join("")}</table></div>`:"<p>내역이 없습니다.</p>";
+}
+const sortB=l=>l.sort((a,b)=>(a.date+pad(a.hour)).localeCompare(b.date+pad(b.hour)));
+function trainerManage(p){
+ p.innerHTML+=`<div class=row><label style="margin:0">강사</label><select id=tr style="width:auto">${db.trainers.map(t=>`<option value=${t.id} ${t.id==S.trainer?"selected":""}>${esc(t.name)}</option>`).join("")}</select></div><div id=l></div>`;
+ $("#tr").onchange=e=>{S.trainer=+e.target.value;render()};
+ const l=sortB(db.bookings.filter(b=>b.trainerId==S.trainer&&(b.status==="예약"||b.status==="완료")));
+ $("#l").innerHTML=bookingTable(l,b=>b.status==="예약"?`<button data-d=${b.id}>완료</button> <button class=danger data-c=${b.id}>취소</button>`:"");
+ p.querySelectorAll("[data-d]").forEach(e=>e.onclick=()=>{db.bookings.find(b=>b.id==e.dataset.d).status="완료";save();render()});
+ p.querySelectorAll("[data-c]").forEach(e=>e.onclick=()=>confirmBox("취소할까요?",()=>{db.bookings.find(b=>b.id==e.dataset.c).status="취소";save();render()}));
+}
+
+/* ---------- admin ---------- */
+function confirmPage(p){
+ const pend=sortB(db.bookings.filter(b=>b.status==="확인대기"));
+ p.innerHTML+=bookingTable(pend,b=>`<button data-ok=${b.id}>확정</button> <button class=danger data-no=${b.id}>거절</button>`)+
+ `<h2>메일 발송 내역</h2>${db.emails.length?`<div class=scroll><table><tr><th>시간</th><th>수신</th><th>제목</th><th>결과</th></tr>${db.emails.slice(0,30).map(e=>`<tr><td>${e.time}</td><td>${esc(e.to)}</td><td>${esc(e.subject)}</td><td>${e.status} ${esc(e.reason)}</td></tr>`).join("")}</table></div>`:"<p>내역이 없습니다.</p>"}`;
+ p.querySelectorAll("[data-ok]").forEach(e=>e.onclick=()=>{const b=db.bookings.find(x=>x.id==e.dataset.ok);b.status="예약";
+  save();mail("confirm",b);render()});
+ p.querySelectorAll("[data-no]").forEach(e=>e.onclick=()=>{const b=db.bookings.find(x=>x.id==e.dataset.no);b.status="취소";
+  save();mail("reject",b);render()});
+ if(pend.some(b=>!b.seen)){pend.forEach(b=>b.seen=true);save();document.querySelectorAll(".dot").forEach(d=>d.remove());updateTitle()}
+}
+function dashboard(p){
+ const t=fmt(new Date());const B=db.bookings;
+ const per=db.trainers.map(x=>[x.name,B.filter(b=>b.trainerId==x.id&&b.status!=="취소").length]);const mx=Math.max(1,...per.map(x=>x[1]));
+ p.innerHTML+=`<div class=cards>${[["전체 예약",B.filter(active).length],["오늘 예약",B.filter(b=>b.date==t&&active(b)).length],["취소",B.length-B.filter(active).length],["강사 수",db.trainers.length]].map(c=>`<div class=card>${c[0]}<b>${c[1]}</b></div>`).join("")}</div>
+ <h2>강사별 예약 수</h2><table>${per.map(x=>`<tr><td style="width:100px">${esc(x[0])}</td><td><span class=bar style="width:${x[1]/mx*80}%"></span> ${x[1]}</td></tr>`).join("")}</table>`;
+}
+function allBookings(p){
+ const st=["전체","확인대기","예약","완료","취소"];
+ p.innerHTML+=`<div class=row>${st.map(s=>`<span class="chip ${S.bf==s?"on":""}" data-s=${s}>${s}</span>`).join("")}</div>`+
+ bookingTable(sortB(db.bookings.filter(b=>S.bf=="전체"||b.status==S.bf)),()=>"");
+ p.querySelectorAll("[data-s]").forEach(e=>e.onclick=()=>{S.bf=e.dataset.s;render()});
+}
+function trainerAdmin(p){
+ p.innerHTML+=`<div class=row><input id=n placeholder="이름" style="width:140px"><select id=s style="width:auto">${SPORTS.map(s=>`<option>${s}</option>`).join("")}</select>
+ <input id=sp placeholder="전문분야" style="width:200px"><button id=add>추가</button></div>
+ <table><tr><th>이름</th><th>종목</th><th>전문분야</th><th></th></tr>${db.trainers.map(t=>`<tr><td>${esc(t.name)}</td><td>${t.sport}</td><td>${esc(t.spec)}</td><td><button class=danger data-d=${t.id}>삭제</button></td></tr>`).join("")}</table>`;
+ $("#add").onclick=()=>{const n=$("#n").value.trim();if(!n)return;db.trainers.push({id:db.seq++,name:n,sport:$("#s").value,spec:$("#sp").value});save();render()};
+ p.querySelectorAll("[data-d]").forEach(e=>e.onclick=()=>confirmBox("강사를 삭제할까요?",()=>{db.trainers=db.trainers.filter(t=>t.id!=e.dataset.d);save();render()}));
+}
+function settings(p){
+ p.innerHTML+=`<h2 style="margin-top:0">메일 발송 상태</h2><div class=msg id=ms>확인 중…</div>
+ <div class=row><button id=ts>테스트 메일 보내기</button></div>
+ <div class=msg>메일 계정은 보안을 위해 서버(Vercel 환경변수)에 저장됩니다.<br>
+ <b>SMTP_USER</b> 발송 계정 이메일 · <b>SMTP_PASSWORD</b> 앱 비밀번호 · <b>ADMIN_EMAIL</b> 예약 요청을 받을 운영자 이메일<br>
+ Gmail은 2단계 인증 후 <a href="https://myaccount.google.com/apppasswords" target=_blank>앱 비밀번호</a> 16자리, 네이버는 메일 설정에서 IMAP/SMTP 사용 후 비밀번호를 사용합니다.</div>`;
+ fetch("/api/mail").then(r=>r.json()).then(j=>{$("#ms").innerHTML=j.ready?`✅ 발송 가능 — 발송 계정 <b>${esc(j.sender)}</b> (${esc(j.host)}) → 운영자 <b>${esc(j.admin)}</b>`:"⚠️ 서버에 메일 계정이 설정되지 않았습니다."})
+  .catch(()=>{$("#ms").textContent="⚠️ 서버에 연결할 수 없습니다. (배포된 사이트에서만 메일이 발송됩니다)"});
+ $("#ts").onclick=async()=>{const b=$("#ts");b.disabled=true;b.textContent="발송 중…";const l=await mail("test");b.disabled=false;b.textContent="테스트 메일 보내기";
+  alert(l.status==="발송완료"?`발송 완료: ${l.to}`:`발송 실패: ${l.reason}`)};
+}
+
+const PAGES={
+ guest:{"PT 예약":guestBook,"내 예약 조회":guestLookup,"강사 소개":trainerList},
+ trainer:{"주간 시간표":p=>{timetable(p,true);onoff(p)},"예약 관리":trainerManage},
+ admin:{"주간 시간표":p=>timetable(p,false),"예약 확인":confirmPage,"대시보드":dashboard,"전체 예약":allBookings,"강사 관리":trainerAdmin,"운영 설정":settings}
+};
+if(S.role)view=S.role;
+render();
+setInterval(()=>{if(S.role&&S.tab==="주간 시간표"&&!document.querySelector(".modal"))render()},60000);
+</script>
+</body>
+</html>

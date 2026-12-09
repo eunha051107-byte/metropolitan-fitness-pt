@@ -1,0 +1,7 @@
+{
+  "name": "hotel-fitness-pt",
+  "private": true,
+  "dependencies": {
+    "nodemailer": "^6.9.16"
+  }
+}
