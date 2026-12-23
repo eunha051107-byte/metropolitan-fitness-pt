@@ -35,7 +35,7 @@ const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const clean = (v, n = 60) => String(v ?? "").replace(/[\r\n<>]/g, " ").slice(0, n);
 
 function build(type, b, admin) {
-  const when = `${clean(b.date, 10)} ${String(clean(b.hour, 2)).padStart(2, "0")}:00`;
+  const when = `${clean(b.date, 10)} ${String(clean(b.hour, 2)).padStart(2, "0")}:${b.min === 30 ? "30" : "00"}`;
   const info = `회원: ${clean(b.name)}\n연락처: ${clean(b.phone, 20)}\n이메일: ${clean(b.email, 80)}\n종목: ${clean(b.sport, 10)}\n강사: ${clean(b.trainer, 20)}\n일시: ${when}`;
   switch (type) {
     case "request":

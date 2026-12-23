@@ -12,8 +12,11 @@ create table public.profiles (
 create table public.bookings (
   id bigint primary key, trainer_id bigint not null, sport text not null default '', name text not null,
   date date not null, hour int not null check (hour between 0 and 23),
+  minute int not null default 0 check (minute in (0,30)),
   status text not null check (status in ('확인대기','예약','완료','취소')), seen boolean not null default false);
-create unique index bookings_slot on public.bookings (trainer_id, date, hour) where status <> '취소';
+create unique index bookings_slot on public.bookings (trainer_id, date, hour, minute) where status <> '취소';
+-- 필라테스룸은 1개
+create unique index bookings_pilates_room on public.bookings (date, hour) where sport = '필라테스' and status <> '취소';
 create table public.booking_contacts (
   booking_id bigint primary key references public.bookings on delete cascade,
   phone text not null default '', email text not null default '');

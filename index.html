@@ -130,6 +130,7 @@ th small{display:block;font-size:10px;letter-spacing:0}
 .tt tr.nowrow td::after{content:"";position:absolute;left:0;right:-1px;top:var(--now);height:2px;margin-top:-1px;background:var(--red);pointer-events:none}
 .tabs a{white-space:nowrap}
 @media(max-width:800px){.cell{white-space:normal;padding:3px 2px 3px 5px;border-radius:10px;gap:1px;color:#111}.cell span{overflow:visible;word-break:break-all;text-align:left;line-height:1.3}.cell button{padding:0 3px;color:#555}.tabs a{padding:8px 14px}}
+.cell small{display:block;font-size:10px;letter-spacing:0;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -158,7 +159,7 @@ async function loadHol(y){
  try{const j=await (await fetch("/api/holidays?year="+y)).json();
   if(!j.ok||!Object.keys(j.days).length)return;
   for(const k in HOL)if(k.startsWith(y+"-"))delete HOL[k];
-  Object.assign(HOL,j.days);
+  for(const[k,v]of Object.entries(j.days))HOL[k]=v.replace("기독탄신일","성탄절").replace(/^1월 ?1일$/,"신정");
   if(S.role&&!mouseDown&&!document.querySelector(".modal"))render();
  }catch(e){}
 }
@@ -174,7 +175,7 @@ function rows(){
  const t={trainers:{},trainer_contacts:{},bookings:{},booking_contacts:{},blocks:{}};
  for(const x of db.trainers){t.trainers[x.id]={id:x.id,org:x.org||"",name:x.name,sport:x.sport||"",spec:x.spec||""};
   if(x.phone)t.trainer_contacts[x.id]={trainer_id:x.id,phone:x.phone}}
- for(const b of db.bookings){t.bookings[b.id]={id:b.id,trainer_id:b.trainerId,sport:b.sport||"",name:b.name,date:b.date,hour:b.hour,status:b.status,seen:!!b.seen};
+ for(const b of db.bookings){t.bookings[b.id]={id:b.id,trainer_id:b.trainerId,sport:b.sport||"",name:b.name,date:b.date,hour:b.hour,minute:b.min||0,status:b.status,seen:!!b.seen};
   if(b.phone||b.email)t.booking_contacts[b.id]={booking_id:b.id,phone:b.phone||"",email:b.email||""}}
  for(const k of db.blocks){const[tid,date,h]=k.split("|");t.blocks[k]={trainer_id:+tid,date,hour:+h}}
  return t;
@@ -194,7 +195,7 @@ function save(){
  }
  snap=now;if(!ops.length)return;pending++;
  queue=queue.then(async()=>{for(const op of ops)ok(await op())})
-  .catch(async e=>{pending=1;alert(e.code==="23505"?"이미 예약된 시간입니다.":"저장하지 못했습니다: "+e.message);await load();render()})
+  .catch(async e=>{pending=1;alert(String(e.message).includes("bookings_pilates_room")?ROOM_MSG:e.code==="23505"?"이미 예약된 시간입니다.":"저장하지 못했습니다: "+e.message);await load();render()})
   .finally(()=>{pending--});
 }
 async function all(table){
@@ -203,7 +204,7 @@ async function all(table){
 async function load(){
  const[t,tc,b,bc,bl]=await Promise.all(Object.keys(KEY).map(all));
  db.trainers=t.map(x=>({...x,phone:tc.find(c=>c.trainer_id===x.id)?.phone||""}));
- db.bookings=b.map(x=>{const c=bc.find(c=>c.booking_id===x.id);return{id:x.id,trainerId:x.trainer_id,sport:x.sport,name:x.name,date:x.date,hour:x.hour,status:x.status,seen:x.seen,phone:c?.phone||"",email:c?.email||""}});
+ db.bookings=b.map(x=>{const c=bc.find(c=>c.booking_id===x.id);return{id:x.id,trainerId:x.trainer_id,sport:x.sport,name:x.name,date:x.date,hour:x.hour,min:x.minute||0,status:x.status,seen:x.seen,phone:c?.phone||"",email:c?.email||""}});
  db.blocks=bl.map(x=>`${x.trainer_id}|${x.date}|${x.hour}`);
  snap=rows();
 }
@@ -230,8 +231,16 @@ const tname=id=>(db.trainers.find(t=>t.id==id)||{name:"(삭제됨)"}).name;
 const torg=id=>{const t=db.trainers.find(t=>t.id==id);return t?t.org||t.name:"(삭제됨)"};
 const tfull=t=>t.org?`${t.org} · ${t.name}`:t.name;
 const active=b=>b.status!=="취소";
-const isPast=(date,h)=>new Date(`${date}T${pad(h)}:00:00`)<new Date();
-const taken=(tid,date,h)=>db.bookings.find(b=>b.trainerId==tid&&b.date==date&&b.hour==h&&b.status!=="취소"&&b.status!=="완료"||b.trainerId==tid&&b.date==date&&b.hour==h&&b.status==="완료");
+const isPast=(date,h,m=0)=>new Date(`${date}T${pad(h)}:${pad(m)}:00`)<new Date();
+// 골프는 30분 레슨(:00, :30 시작), 나머지는 50분 레슨(정시 시작)
+const isGolf=tid=>db.trainers.find(t=>t.id==tid)?.sport==="골프";
+const startMins=tid=>isGolf(tid)?[0,30]:[0];
+const span=(h,m,golf)=>{const end=h*60+m+(golf?30:50);return `${pad(h)}:${pad(m)}~${pad(Math.floor(end/60))}:${pad(end%60)}`};
+const bspan=b=>span(b.hour,b.min||0,(b.sport||db.trainers.find(t=>t.id==b.trainerId)?.sport)==="골프");
+const taken=(tid,date,h,m)=>db.bookings.find(b=>b.trainerId==tid&&b.date==date&&b.hour==h&&(m===undefined||(b.min||0)==m)&&b.status!=="취소");
+// 필라테스룸은 1개: 같은 시간에는 강사와 상관없이 1건만
+const roomBusy=(tid,date,h)=>db.trainers.find(t=>t.id==tid)?.sport==="필라테스"&&db.bookings.some(b=>b.sport==="필라테스"&&b.date==date&&b.hour==h&&b.status!=="취소");
+const ROOM_MSG="필라테스룸이 이미 예약된 시간입니다.";
 const blocked=(tid,date,h)=>db.blocks.includes(`${tid}|${date}|${h}`);
 
 const newCount=()=>db.bookings.filter(b=>b.status==="확인대기"&&!b.seen).length;
@@ -297,8 +306,8 @@ function guestBook(p){
  p.innerHTML+=`<label>종목</label><div class=row>${SPORTS.map(s=>`<span class="chip ${s==g.sport?"on":""}" data-s=${s}>${s}</span>`).join("")}</div>
  <label>강사</label><div class=row>${ts.map(t=>`<span class="chip ${t.id==g.tid?"on":""}" data-t=${t.id}>${esc(t.name)}</span>`).join("")||"강사가 없습니다"}</div>
  <label>날짜</label><div class=row>${days.map(d=>`<span class="chip ${fmt(d)==g.date?"on":""}" data-d=${fmt(d)}>${d.getMonth()+1}/${d.getDate()}(${DOW[d.getDay()]})</span>`).join("")}</div>
- <label>시간</label><div class=row>${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;const dis=!g.tid||isPast(g.date,h)||blocked(g.tid,g.date,h)||taken(g.tid,g.date,h);
-  return `<span class="chip ${dis?"dis":""} ${g.hour===h?"on":""}" data-h=${h} ${dis?"data-x=1":""}>${pad(h)}:00</span>`}).join("")}</div>
+ <label>시간</label><div class=row>${[...Array(H1-H0+1)].flatMap((_,i)=>startMins(g.tid).map(mm=>{const h=H0+i;const dis=!g.tid||isPast(g.date,h,mm)||blocked(g.tid,g.date,h)||taken(g.tid,g.date,h,mm)||roomBusy(g.tid,g.date,h);
+  return `<span class="chip ${dis?"dis":""} ${g.hour===h&&g.min===mm?"on":""}" data-h=${h} data-m2=${mm} ${dis?"data-x=1":""}>${pad(h)}:${pad(mm)}</span>`})).join("")}</div>
  <label>이름</label><input id=nm><label>연락처</label><input id=ph placeholder="010-0000-0000"><label>이메일</label><input id=em type=email>
  <div class=row><button id=go>예약하기</button></div>`;
  const rr=()=>{render()};
@@ -306,11 +315,12 @@ function guestBook(p){
  p.querySelectorAll("[data-t]").forEach(e=>e.onclick=()=>{g.tid=+e.dataset.t;g.hour=null;rr()});
  p.querySelectorAll("[data-d]").forEach(e=>e.onclick=()=>{g.date=e.dataset.d;g.hour=null;rr()});
  p.querySelectorAll("[data-h]").forEach(e=>e.onclick=()=>{if(e.dataset.x)return;
-  const keep=["nm","ph","em"].map(i=>$("#"+i).value);g.hour=+e.dataset.h;rr();["nm","ph","em"].forEach((i,k)=>$("#"+i).value=keep[k])});
+  const keep=["nm","ph","em"].map(i=>$("#"+i).value);g.hour=+e.dataset.h;g.min=+e.dataset.m2;rr();["nm","ph","em"].forEach((i,k)=>$("#"+i).value=keep[k])});
  $("#go").onclick=()=>{const nm=$("#nm").value.trim(),ph=$("#ph").value.trim(),em=$("#em").value.trim();
   if(!g.tid||g.hour==null||!nm||!ph||!em)return alert("시간과 이름·연락처·이메일을 모두 입력하세요.");
-  if(taken(g.tid,g.date,g.hour))return alert("이미 예약된 시간입니다.");
-  db.bookings.push({id:newId(),trainerId:g.tid,sport:g.sport,name:nm,phone:ph,email:em,date:g.date,hour:g.hour,status:"확인대기"});
+  if(taken(g.tid,g.date,g.hour,g.min||0))return alert("이미 예약된 시간입니다.");
+  if(roomBusy(g.tid,g.date,g.hour))return alert(ROOM_MSG);
+  db.bookings.push({id:newId(),trainerId:g.tid,sport:g.sport,name:nm,phone:ph,email:em,date:g.date,hour:g.hour,min:isGolf(g.tid)?g.min||0:0,status:"확인대기"});
   save();mail("request",db.bookings[db.bookings.length-1]);g.hour=null;
   const m=modal(`<h2>예약 요청 완료</h2><p>아직 예약이 확정된 것이 아닙니다.<br>운영자 확인 후 확정 메일이 발송됩니다.</p><button id=ok>확인</button>`);
   m.querySelector("#ok").onclick=()=>{m.remove();render()}};
@@ -319,7 +329,7 @@ function guestLookup(p){
  const L=S.look||{};
  p.innerHTML+=`<label>이름</label><input id=nm value="${esc(L.nm||"")}"><label>연락처</label><input id=ph value="${esc(L.ph||"")}"><div class=row><button id=q>조회</button></div><div id=res></div>`;
  const show=()=>{if(!S.look)return;const r=db.bookings.filter(b=>b.name===S.look.nm&&b.phone===S.look.ph);
-  $("#res").innerHTML=r.length?`<table><tr><th>날짜</th><th>시간</th><th>강사</th><th>상태</th><th></th></tr>${r.map(b=>`<tr><td>${b.date}</td><td>${pad(b.hour)}:00</td><td>${esc(tname(b.trainerId))}</td><td>${b.status}</td>
+  $("#res").innerHTML=r.length?`<table><tr><th>날짜</th><th>시간</th><th>강사</th><th>상태</th><th></th></tr>${r.map(b=>`<tr><td>${b.date}</td><td>${bspan(b)}</td><td>${esc(tname(b.trainerId))}</td><td>${b.status}</td>
   <td>${b.status==="예약"||b.status==="확인대기"?`<button class=danger data-c=${b.id}>취소</button>`:""}</td></tr>`).join("")}</table>`:"<p>예약 내역이 없습니다.</p>";
   document.querySelectorAll("[data-c]").forEach(e=>e.onclick=()=>confirmBox("예약을 취소할까요?",()=>{db.bookings.find(b=>b.id==e.dataset.c).status="취소";save();show()}))};
  $("#q").onclick=()=>{S.look={nm:$("#nm").value.trim(),ph:$("#ph").value.trim()};show()};show();
@@ -341,10 +351,10 @@ function timetable(p){
  <div class=row><label style="margin:0">강사</label><select id=tr style="width:auto"><option value=0>전체 강사</option>${db.trainers.map(t=>`<option value=${t.id} ${t.id==one?"selected":""}>${esc(tfull(t))}</option>`).join("")}</select></div>
  <div class=scroll><table class=tt><tr><th></th>${days.map(dayHead).join("")}</tr>
  ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr class="${S.week===0&&h===now.getHours()?"nowrow":""}" style="--now:${now.getMinutes()/.6}%"><td class=h>${pad(h)}:00</td>${days.map(d=>{const ds=fmt(d);
-  const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one:S.sport==="전체"||b.sport===S.sport));
+  const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one:S.sport==="전체"||b.sport===S.sport)).sort((a,b)=>(a.min||0)-(b.min||0));
   const cur=ds==fmt(now)&&h==now.getHours();
   return `<td class="${cur?"now":""}">${list.map(b=>{
-   return `<div class="cell" style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${b.status==="확인대기"?"⏳":""}${esc(torg(b.trainerId))}·${esc(b.name)}</span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
+   return `<div class="cell" style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}${esc(torg(b.trainerId))}·${esc(b.name)}</span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
    ${!isPast(ds,h)&&(!one||canEdit(one))?`<button class=add data-a="${ds}|${h}">＋</button>`:""}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
  p.querySelectorAll("[data-f]").forEach(e=>e.onclick=()=>{S.sport=e.dataset.f;render()});
  $("#pv").onclick=()=>{S.week--;render()};$("#nx").onclick=()=>{S.week++;render()};$("#td").onclick=()=>{S.week=0;render()};
@@ -355,13 +365,19 @@ function timetable(p){
 }
 function addLesson(ds,h){
  const ts=db.trainers.filter(t=>canEdit(t.id)&&(!S.tt||t.id==S.tt));
- const m=modal(`<h2>${ds} ${pad(h)}:00 강습 등록</h2><label>강사</label><select id=t>${ts.map(t=>`<option value=${t.id}>${esc(tfull(t))}</option>`).join("")}</select>
+ const m=modal(`<h2>${ds} ${pad(h)}:00 강습 등록</h2><label>강사</label><select id=t>${ts.map(t=>`<option value=${t.id}>${esc(tfull(t))}</option>`).join("")}</select><div id=mw><label>시작 시간</label><select id=mi></select></div>
   <label>회원 이름</label><input id=n><label>연락처</label><input id=p><div class=row><button id=ok>등록</button><button class=sec id=no>닫기</button></div>`);
+ const sel=m.querySelector("#t"),mi=m.querySelector("#mi");
+ const fill=()=>{const tid=+sel.value;m.querySelector("#mw").style.display=isGolf(tid)?"":"none";
+  mi.innerHTML=startMins(tid).map(x=>`<option value=${x} ${taken(tid,ds,h,x)?"disabled":""}>${span(h,x,isGolf(tid))}${taken(tid,ds,h,x)?" (예약됨)":""}</option>`).join("");
+  const free=startMins(tid).find(x=>!taken(tid,ds,h,x)&&!isPast(ds,h,x))??startMins(tid).find(x=>!taken(tid,ds,h,x));if(free!==undefined)mi.value=free};
+ sel.onchange=fill;fill();
  m.querySelector("#no").onclick=()=>m.remove();
- m.querySelector("#ok").onclick=()=>{const tid=+m.querySelector("#t").value,n=m.querySelector("#n").value.trim();
-  if(!n)return alert("회원 이름을 입력하세요.");if(taken(tid,ds,h))return alert("이미 예약된 시간입니다.");
-  const add=()=>{if(taken(tid,ds,h))return alert("이미 예약된 시간입니다.");
-  db.bookings.push({id:newId(),trainerId:tid,sport:db.trainers.find(t=>t.id==tid).sport,name:n,phone:m.querySelector("#p").value,email:"",date:ds,hour:h,status:"예약"});
+ m.querySelector("#ok").onclick=()=>{const tid=+m.querySelector("#t").value,min=isGolf(tid)?+mi.value:0,n=m.querySelector("#n").value.trim();
+  if(!n)return alert("회원 이름을 입력하세요.");if(taken(tid,ds,h,min))return alert("이미 예약된 시간입니다.");
+  if(roomBusy(tid,ds,h))return alert(ROOM_MSG);
+  const add=()=>{if(taken(tid,ds,h,min))return alert("이미 예약된 시간입니다.");if(roomBusy(tid,ds,h))return alert(ROOM_MSG);
+  db.bookings.push({id:newId(),trainerId:tid,sport:db.trainers.find(t=>t.id==tid).sport,name:n,phone:m.querySelector("#p").value,email:"",date:ds,hour:h,min,status:"예약"});
   save();m.remove();render()};
   if(blocked(tid,ds,h))confirmBox(`${esc(tname(tid))} 강사의 OFF 시간입니다.<br>그래도 예약할까요?`,add);else add()};
 }
@@ -386,10 +402,10 @@ function onoff(p){
  $("#allon").onclick=()=>all(false);$("#alloff").onclick=()=>all(true);
 }
 function bookingTable(list,actions){
- return list.length?`<div class=scroll><table><tr><th>날짜</th><th>시간</th><th>강사</th><th>회원</th><th>연락처</th><th>상태</th><th></th></tr>${list.map(b=>`<tr><td>${b.date}</td><td>${pad(b.hour)}:00</td>
+ return list.length?`<div class=scroll><table><tr><th>날짜</th><th>시간</th><th>강사</th><th>회원</th><th>연락처</th><th>상태</th><th></th></tr>${list.map(b=>`<tr><td>${b.date}</td><td>${bspan(b)}</td>
  <td>${esc(tname(b.trainerId))}</td><td>${esc(b.name)}</td><td>${esc(b.phone)}</td><td><span class=st>${b.status}</span>${b.status==="확인대기"&&!b.seen?" <span class=new>NEW</span>":""}</td><td>${actions(b)}</td></tr>`).join("")}</table></div>`:"<p>내역이 없습니다.</p>";
 }
-const sortB=l=>l.sort((a,b)=>(a.date+pad(a.hour)).localeCompare(b.date+pad(b.hour)));
+const sortB=l=>l.sort((a,b)=>(a.date+pad(a.hour)+pad(a.min||0)).localeCompare(b.date+pad(b.hour)+pad(b.min||0)));
 function trainerManage(p){
  p.innerHTML+=`<div class=row><label style="margin:0">강사</label><select id=tr style="width:auto">${db.trainers.filter(t=>canEdit(t.id)).map(t=>`<option value=${t.id} ${t.id==S.trainer?"selected":""}>${esc(tfull(t))}</option>`).join("")}</select></div><div id=l></div>`;
  $("#tr").onchange=e=>{S.trainer=+e.target.value;render()};
