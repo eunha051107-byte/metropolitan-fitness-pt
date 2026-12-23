@@ -120,6 +120,16 @@ th{font-weight:400;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
  .grid td.cell2{min-width:48px;height:38px}
  .add{opacity:.5}
 }
+.tt th.hol,.grid th.hol{color:var(--red)}
+.tt th.sat,.grid th.sat{color:#2f5fb3}
+th small{display:block;font-size:10px;letter-spacing:0}
+.tt th,.grid th,.tt td.h,.grid tr:not(:first-child) th{color:#111;font-weight:600}
+.tt th.hol,.grid th.hol{color:var(--red)}
+.tt th.sat,.grid th.sat{color:#1d4796}
+.tt tr.nowrow td:not(.h){position:relative}
+.tt tr.nowrow td::after{content:"";position:absolute;left:0;right:-1px;top:var(--now);height:2px;margin-top:-1px;background:var(--red);pointer-events:none}
+.tabs a{white-space:nowrap}
+@media(max-width:800px){.cell{white-space:normal;padding:3px 2px 3px 5px;border-radius:10px;gap:1px;color:#111}.cell span{overflow:visible;word-break:break-all;text-align:left;line-height:1.3}.cell button{padding:0 3px;color:#555}.tabs a{padding:8px 14px}}
 </style>
 </head>
 <body>
@@ -127,12 +137,32 @@ th{font-weight:400;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SPORTS=["헬스","수영","골프","필라테스"];
+const SPORT_BG={헬스:"#ffc285",수영:"#b5e0ff",골프:"#cbee9c",필라테스:"#ffee8a"};
 const H0=6,H1=21;
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,"0");
 const fmt=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const DOW="일월화수목금토";
+// 관공서 공휴일 (2027년 월력요항 기준). 임시공휴일·2028년 이후는 여기에 추가
+const HOL={"2026-12-25":"성탄절",
+"2027-01-01":"신정","2027-02-06":"설 연휴","2027-02-07":"설날","2027-02-08":"설 연휴","2027-02-09":"대체공휴일",
+"2027-03-01":"삼일절","2027-05-01":"노동절","2027-05-03":"대체공휴일","2027-05-05":"어린이날","2027-05-13":"부처님오신날",
+"2027-06-06":"현충일","2027-07-17":"제헌절","2027-07-19":"대체공휴일","2027-08-15":"광복절","2027-08-16":"대체공휴일",
+"2027-09-14":"추석 연휴","2027-09-15":"추석","2027-09-16":"추석 연휴","2027-10-03":"개천절","2027-10-04":"대체공휴일",
+"2027-10-09":"한글날","2027-10-11":"대체공휴일","2027-12-25":"성탄절","2027-12-27":"대체공휴일"};
+// 서버(특일 정보 API)에서 받으면 그 연도는 받은 목록으로 바꾼다. 실패하면 위 목록을 그대로 쓴다
+const holAsked=new Set();
+async function loadHol(y){
+ if(holAsked.has(y))return;holAsked.add(y);
+ try{const j=await (await fetch("/api/holidays?year="+y)).json();
+  if(!j.ok||!Object.keys(j.days).length)return;
+  for(const k in HOL)if(k.startsWith(y+"-"))delete HOL[k];
+  Object.assign(HOL,j.days);
+  if(S.role&&!mouseDown&&!document.querySelector(".modal"))render();
+ }catch(e){}
+}
+const dayHead=d=>{loadHol(d.getFullYear());const h=HOL[fmt(d)];return `<th class="${h||d.getDay()===0?"hol":d.getDay()===6?"sat":""}">${d.getMonth()+1}/${d.getDate()}(${DOW[d.getDay()]})${h?`<small>${h}</small>`:""}</th>`};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 const SB_URL="https://yauslabubeiidbgokwrl.supabase.co",SB_KEY="sb_publishable_pOXVaGNzixM8lXEfk8z4-g_iHUTmhMV";
@@ -247,7 +277,7 @@ function render(){
   <div class=layout><div class=side>
   ${menus.map(m=>`<a class="${m==S.tab?"on":""}" data-m="${m}">${m}${m==="예약 확인"&&nc?`<i class=dot>${nc}</i>`:""}</a>`).join("")}
   </div><div class=main>
-  ${S.role==="admin"?`<div class=tabs>${[["guest","투숙객"],["trainer","강사"],["admin","운영자"]].map(v=>`<a class="${view==v[0]?"on":""}" data-v=${v[0]}>${v[1]} 화면${v[0]==="admin"&&view!=="admin"&&nc?`<i class=dot>${nc}</i>`:""}</a>`).join("")}</div>`:""}
+  ${S.role==="admin"?`<div class=tabs>${[["guest","투숙객"],["trainer","강사"],["admin","운영자"]].map(v=>`<a class="${view==v[0]?"on":""}" data-v=${v[0]}>${v[1]}${v[0]==="admin"&&view!=="admin"&&nc?`<i class=dot>${nc}</i>`:""}</a>`).join("")}</div>`:""}
   <div id=page class=panel></div></div></div>`;
  app.querySelectorAll("[data-m]").forEach(a=>a.onclick=()=>{S.tab=a.dataset.m;render()});
  app.querySelectorAll("[data-v]").forEach(a=>a.onclick=()=>{view=a.dataset.v;S.tab=null;render()});
@@ -309,12 +339,12 @@ function timetable(p){
  p.innerHTML+=`<div class=row>${!one?["전체",...SPORTS].map(s=>`<span class="chip ${S.sport==s?"on":""}" data-f=${s}>${s}</span>`).join("")+"<span style='flex:1'></span>":""}
  <button class=sec id=pv>이전 주</button><button class=sec id=td>오늘</button><button class=sec id=nx>다음 주</button></div>
  <div class=row><label style="margin:0">강사</label><select id=tr style="width:auto"><option value=0>전체 강사</option>${db.trainers.map(t=>`<option value=${t.id} ${t.id==one?"selected":""}>${esc(tfull(t))}</option>`).join("")}</select></div>
- <div class=scroll><table class=tt><tr><th></th>${days.map(d=>`<th>${d.getMonth()+1}/${d.getDate()}(${DOW[d.getDay()]})</th>`).join("")}</tr>
- ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr><td class=h>${pad(h)}:00</td>${days.map(d=>{const ds=fmt(d);
+ <div class=scroll><table class=tt><tr><th></th>${days.map(dayHead).join("")}</tr>
+ ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr class="${S.week===0&&h===now.getHours()?"nowrow":""}" style="--now:${now.getMinutes()/.6}%"><td class=h>${pad(h)}:00</td>${days.map(d=>{const ds=fmt(d);
   const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one:S.sport==="전체"||b.sport===S.sport));
   const cur=ds==fmt(now)&&h==now.getHours();
-  return `<td class="${cur?"nowline now":""}">${list.map(b=>{
-   return `<div class="cell" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${b.status==="확인대기"?"⏳":""}${esc(torg(b.trainerId))}·${esc(b.name)}</span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
+  return `<td class="${cur?"now":""}">${list.map(b=>{
+   return `<div class="cell" style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${b.status==="확인대기"?"⏳":""}${esc(torg(b.trainerId))}·${esc(b.name)}</span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
    ${!isPast(ds,h)&&(!one||canEdit(one))?`<button class=add data-a="${ds}|${h}">＋</button>`:""}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
  p.querySelectorAll("[data-f]").forEach(e=>e.onclick=()=>{S.sport=e.dataset.f;render()});
  $("#pv").onclick=()=>{S.week--;render()};$("#nx").onclick=()=>{S.week++;render()};$("#td").onclick=()=>{S.week=0;render()};
@@ -341,7 +371,7 @@ function onoff(p){
  const days=weekDays();let painting=null;
  p.insertAdjacentHTML("beforeend",`<h2>${esc(tname(S.trainer))} 강사 근무 ON/OFF 스케줄</h2><p>클릭 또는 드래그로 전환합니다. OFF 시간은 투숙객이 예약할 수 없습니다.</p>
  <div class=row><button class=sec id=allon>이 주 전체 ON</button><button class=sec id=alloff>이 주 전체 OFF</button></div>
- <div class=scroll><table class=grid><tr><th></th>${days.map(d=>`<th>${d.getMonth()+1}/${d.getDate()}(${DOW[d.getDay()]})</th>`).join("")}</tr>
+ <div class=scroll><table class=grid><tr><th></th>${days.map(dayHead).join("")}</tr>
  ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr><th>${pad(h)}</th>${days.map(d=>{const ds=fmt(d),k=`${S.trainer}|${ds}|${h}`;
   const bk=taken(S.trainer,ds,h);const off=db.blocks.includes(k);
   return `<td class="cell2 ${bk?"bk-c":off?"off-c":"on-c"}" data-k="${k}" ${bk?"data-b=1":""}>${bk?"예약":off?"OFF":"ON"}</td>`}).join("")}</tr>`}).join("")}</table></div>`);

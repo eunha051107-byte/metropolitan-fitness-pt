@@ -36,3 +36,7 @@ vercel deploy --prod
 ## 데이터베이스 (Supabase)
 
 `supabase/schema.sql`을 SQL Editor에서 실행한 뒤, Authentication에서 계정을 만들고 파일 아래쪽 안내대로 권한을 연결합니다.
+
+## 공휴일
+
+`HOLIDAY_API_KEY`(공공데이터포털 한국천문연구원_특일 정보 인증키)를 Vercel 환경변수에 넣으면 `api/holidays.js`가 공휴일을 가져옵니다.
