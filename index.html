@@ -133,6 +133,9 @@ th small{display:block;font-size:10px;letter-spacing:0}
 .cell small{display:block;font-size:10px;letter-spacing:0;white-space:nowrap}
 .cell span{word-break:keep-all}
 .cell .sp{display:inline-flex;align-items:center;justify-content:center;width:1.6em;height:1.6em;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #111;color:#111;font-style:normal;font-weight:600;font-size:.9em;vertical-align:middle;overflow:visible}
+.cell .mb{font-weight:inherit}
+@media(max-width:800px){.cell{cursor:pointer}.cell span{white-space:nowrap}.cell small,.cell .mb,.cell button{display:none}
+ .cell.open span{white-space:normal}.cell.open small,.cell.open .mb{display:block}.cell.open button{display:block}}
 </style>
 </head>
 <body>
@@ -358,9 +361,12 @@ function timetable(p){
   const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one:S.sport==="전체"||b.sport===S.sport)).sort((a,b)=>(a.min||0)-(b.min||0));
   const cur=ds==fmt(now)&&h==now.getHours();
   return `<td class="${cur?"now":""}">${list.map(b=>{
-   return `<div class="cell" style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} ${esc(b.name)}</span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
+   return `<div class="cell${S.open==b.id?" open":""}" data-o=${b.id} style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} <b class=mb>${esc(b.name)}</b></span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
    ${!isPast(ds,h)&&(!one||canEdit(one))?`<button class=add data-a="${ds}|${h}">＋</button>`:""}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
- p.querySelectorAll("[data-f]").forEach(e=>e.onclick=()=>{S.sport=e.dataset.f;render()});
+ // 모바일: 칸을 누르면 회원이름·골프 시간·× 펼치기
+p.querySelectorAll("[data-o]").forEach(c=>c.onclick=e=>{if(e.target.closest("button"))return;S.open=c.classList.toggle("open")?+c.dataset.o:null;
+ p.querySelectorAll("[data-o]").forEach(x=>x!==c&&x.classList.remove("open"))});
+p.querySelectorAll("[data-f]").forEach(e=>e.onclick=()=>{S.sport=e.dataset.f;render()});
  $("#pv").onclick=()=>{S.week--;render()};$("#nx").onclick=()=>{S.week++;render()};$("#td").onclick=()=>{S.week=0;render()};
  $("#tr").onchange=e=>{S.tt=+e.target.value;render()};
  p.querySelectorAll("[data-x]").forEach(e=>e.onclick=()=>confirmBox("이 예약을 취소할까요?",()=>{db.bookings.find(b=>b.id==e.dataset.x).status="취소";save();render()}));
