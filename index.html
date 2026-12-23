@@ -165,7 +165,16 @@ async function signedIn(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return;
  const{data}=ok(await sb.from("profiles").select("role,trainer_id").eq("user_id",session.user.id).maybeSingle());
  if(!data){await sb.auth.signOut();return alert("권한이 등록되지 않은 계정입니다. 운영자에게 문의하세요.")}
- await load();S.role=data.role;S.me=data.trainer_id;S.trainer=data.trainer_id||db.trainers[0]?.id;S.tt=0;view=data.role;S.tab=null;
+ await load();S.mustChange=data.role==="trainer"&&!session.user.user_metadata?.pw_changed;S.role=data.role;S.me=data.trainer_id;S.trainer=data.trainer_id||db.trainers[0]?.id;S.tt=0;view=data.role;S.tab=null;
+}
+// 강사는 핸드폰번호, 운영자는 이메일로 로그인
+const loginEmail=v=>v.includes("@")?v.trim():v.replace(/\D/g,"")+"@pt.example.com";
+async function changePw(a,b){
+ if(a.length<6||a!==b){alert("6자 이상으로 두 칸을 똑같이 입력하세요.");return false}
+ if(a==="123456"){alert("임시 비밀번호와 다른 번호를 사용하세요.");return false}
+ const{error}=await sb.auth.updateUser({password:a,data:{pw_changed:true}});
+ if(error){alert("변경하지 못했습니다: "+error.message);return false}
+ return true;
 }
 const canEdit=tid=>S.role==="admin"||tid==S.me;
 const S={role:null,me:null,tab:null,sport:"전체",week:0,trainer:1001,tt:0,
@@ -204,16 +213,19 @@ function render(){
  const app=$("#app");
  if(!S.role){app.innerHTML=`<div class=hero><div class=logo>metropolitan</div><div class=eyebrow>Metropolitan Fitness Club</div><h1>Personal Training</h1>
   <p>헬스 · 수영 · 골프 · 필라테스<br>당신만을 위한 단 하나의 트레이닝을 예약하세요.</p>
-  <form id=lf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=le type=email placeholder="이메일" autocomplete=username required><input id=lp type=password placeholder="비밀번호" autocomplete=current-password required><button>로그인</button></form>
+  <form id=lf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=le placeholder="핸드폰번호 또는 이메일" autocomplete=username required><input id=lp type=password placeholder="비밀번호" autocomplete=current-password required><button>로그인</button></form>
   <div class=row><button disabled>투숙객 (준비 중)</button></div></div>`;
-  $("#lf").onsubmit=async e=>{e.preventDefault();const{error}=await sb.auth.signInWithPassword({email:$("#le").value.trim(),password:$("#lp").value});
-   if(error)return alert("로그인하지 못했습니다. 이메일과 비밀번호를 확인하세요.");
+  $("#lf").onsubmit=async e=>{e.preventDefault();const{error}=await sb.auth.signInWithPassword({email:loginEmail($("#le").value),password:$("#lp").value});
+   if(error)return alert("로그인하지 못했습니다. 아이디와 비밀번호를 확인하세요.");
    try{await signedIn()}catch(err){alert("데이터를 불러오지 못했습니다: "+err.message)}render()};return}
+ if(S.mustChange){app.innerHTML=`<div class=hero><div class=logo>metropolitan</div><h2 style="color:inherit">새 비밀번호를 정해 주세요</h2><p>처음 로그인하셨습니다. 임시 비밀번호를 바꿔야 이용할 수 있습니다.</p>
+  <form id=cf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=p1 type=password placeholder="새 비밀번호 (6자 이상)" autocomplete=new-password><input id=p2 type=password placeholder="한 번 더" autocomplete=new-password><button>변경하고 시작</button></form></div>`;
+  $("#cf").onsubmit=async e=>{e.preventDefault();if(await changePw($("#p1").value,$("#p2").value)){S.mustChange=false;render()}};return}
  if(S.role!=="admin")view=S.role;
  const menus=MENUS[view];if(!menus.includes(S.tab))S.tab=menus[0];
  const label={guest:"투숙객",trainer:"강사",admin:"운영자"}[S.role];
  const nc=S.role==="admin"?newCount():0;updateTitle();
- app.innerHTML=`<div class=top><div class=who>${label} 로그인</div><div class=logo>metropolitan</div><div class=right><button class=sec id=out>로그아웃</button></div></div>
+ app.innerHTML=`<div class=top><div class=who>${label} 로그인</div><div class=logo>metropolitan</div><div class=right><button class=sec id=pw>비밀번호 변경</button> <button class=sec id=out>로그아웃</button></div></div>
   <div class=layout><div class=side>
   ${menus.map(m=>`<a class="${m==S.tab?"on":""}" data-m="${m}">${m}${m==="예약 확인"&&nc?`<i class=dot>${nc}</i>`:""}</a>`).join("")}
   </div><div class=main>
@@ -221,6 +233,9 @@ function render(){
   <div id=page class=panel></div></div></div>`;
  app.querySelectorAll("[data-m]").forEach(a=>a.onclick=()=>{S.tab=a.dataset.m;render()});
  app.querySelectorAll("[data-v]").forEach(a=>a.onclick=()=>{view=a.dataset.v;S.tab=null;render()});
+ $("#pw").onclick=()=>{const m=modal(`<h2>비밀번호 변경</h2><label>새 비밀번호 (6자 이상)</label><input id=p1 type=password autocomplete=new-password><label>한 번 더</label><input id=p2 type=password autocomplete=new-password><div class=row><button id=ok>변경</button><button class=sec id=no>닫기</button></div>`);
+  m.querySelector("#no").onclick=()=>m.remove();
+  m.querySelector("#ok").onclick=async()=>{if(await changePw(m.querySelector("#p1").value,m.querySelector("#p2").value)){m.remove();alert("비밀번호를 바꿨습니다.")}}};
  $("#out").onclick=async()=>{await queue;await sb.auth.signOut();location.reload()};
  const fn=PAGES[view][S.tab];$("#page").innerHTML=`<div class=eyebrow>${{guest:"Guest",trainer:"Trainer",admin:"Operator"}[view]}</div><h1>${S.tab}</h1>`;fn($("#page"));
 }
@@ -297,8 +312,10 @@ function addLesson(ds,h){
  m.querySelector("#no").onclick=()=>m.remove();
  m.querySelector("#ok").onclick=()=>{const tid=+m.querySelector("#t").value,n=m.querySelector("#n").value.trim();
   if(!n)return alert("회원 이름을 입력하세요.");if(taken(tid,ds,h))return alert("이미 예약된 시간입니다.");
+  const add=()=>{if(taken(tid,ds,h))return alert("이미 예약된 시간입니다.");
   db.bookings.push({id:newId(),trainerId:tid,sport:db.trainers.find(t=>t.id==tid).sport,name:n,phone:m.querySelector("#p").value,email:"",date:ds,hour:h,status:"예약"});
   save();m.remove();render()};
+  if(blocked(tid,ds,h))confirmBox(`${esc(tname(tid))} 강사의 OFF 시간입니다.<br>그래도 예약할까요?`,add);else add()};
 }
 
 /* ---------- trainer ---------- */
@@ -392,7 +409,7 @@ document.addEventListener("mousedown",()=>mouseDown=true,true);document.addEvent
 render();
 signedIn().then(render).catch(e=>alert("데이터를 불러오지 못했습니다: "+e.message));
 setInterval(async()=>{
- const idle=()=>S.role&&!pending&&!mouseDown&&["주간 시간표","예약 확인"].includes(S.tab)&&!document.querySelector(".modal")&&document.activeElement?.tagName!=="SELECT";
+ const idle=()=>S.role&&!S.mustChange&&!pending&&!mouseDown&&["주간 시간표","예약 확인"].includes(S.tab)&&!document.querySelector(".modal")&&document.activeElement?.tagName!=="SELECT";
  if(!idle())return;try{await load();if(idle())render()}catch(e){}
 },20000);
 </script>
