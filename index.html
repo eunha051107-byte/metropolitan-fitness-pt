@@ -104,6 +104,22 @@ th{font-weight:400;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
 @media(max-width:800px){.top{padding:0 16px;height:72px}.top .who{visibility:hidden}.top button{padding:9px 18px;font-size:14px}.layout{flex-direction:column;padding:0 12px 40px;gap:12px}
  .side{width:100%;position:static;display:flex;overflow-x:auto;gap:4px}.side a{white-space:nowrap;margin:0}
  .panel{padding:28px 20px;border-radius:20px}h1{font-size:34px}.logo{font-size:17px;letter-spacing:.3em}}
+/* 시간표: 날짜 줄과 시간 열 고정 */
+.scroll:has(.tt),.scroll:has(.grid){max-height:70vh;max-height:70dvh;overflow:auto;padding:0}
+.tt,.grid{border-collapse:separate;border-spacing:0}
+.tt th,.tt td,.grid th,.grid td{border-width:0 1px 1px 0}
+.tt tr:first-child th,.grid tr:first-child th{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #d9dad3}
+.tt td.h,.grid tr:not(:first-child) th{position:sticky;left:0;z-index:1;background:#fff;border-right:1px solid #d9dad3;color:var(--text)}
+.tt tr:first-child th:first-child,.grid tr:first-child th:first-child{left:0;z-index:3}
+@media(max-width:800px){
+ .top{display:flex;justify-content:space-between;height:60px;gap:6px}.top .who{display:none}.top .right{white-space:nowrap}
+ .top button{padding:7px 11px;font-size:12px}.logo{font-size:14px;letter-spacing:.2em}
+ .layout{padding:0 6px 30px}.panel{padding:20px 8px}
+ .tt th,.tt td,.grid th,.grid td{padding:4px 3px;font-size:11px;letter-spacing:0;text-align:center}
+ .tt td{min-width:74px;max-width:96px}.tt td.h,.grid tr:not(:first-child) th{min-width:44px;width:44px}
+ .grid td.cell2{min-width:48px;height:38px}
+ .add{opacity:.5}
+}
 </style>
 </head>
 <body>
@@ -211,6 +227,8 @@ const MENUS={guest:["PT 예약","내 예약 조회","강사 소개"],trainer:["�
 let view="guest";
 function render(){
  const app=$("#app");
+ const key=[view,S.tab,S.tt,S.week].join(),pos=key===S.key?[...app.querySelectorAll(".scroll")].map(e=>[e.scrollLeft,e.scrollTop]):[];
+ setTimeout(()=>{S.key=[view,S.tab,S.tt,S.week].join();app.querySelectorAll(".scroll").forEach((e,i)=>{if(pos[i]){e.scrollLeft=pos[i][0];e.scrollTop=pos[i][1]}})});
  if(!S.role){app.innerHTML=`<div class=hero><div class=logo>metropolitan</div><div class=eyebrow>Metropolitan Fitness Club</div><h1>Personal Training</h1>
   <p>헬스 · 수영 · 골프 · 필라테스<br>당신만을 위한 단 하나의 트레이닝을 예약하세요.</p>
   <form id=lf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=le placeholder="핸드폰번호 또는 이메일" autocomplete=username required><input id=lp type=password placeholder="비밀번호" autocomplete=current-password required><button>로그인</button></form>
