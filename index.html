@@ -131,6 +131,8 @@ th small{display:block;font-size:10px;letter-spacing:0}
 .tabs a{white-space:nowrap}
 @media(max-width:800px){.cell{white-space:normal;padding:3px 2px 3px 5px;border-radius:10px;gap:1px;color:#111}.cell span{overflow:visible;word-break:break-all;text-align:left;line-height:1.3}.cell button{padding:0 3px;color:#555}.tabs a{padding:8px 14px}}
 .cell small{display:block;font-size:10px;letter-spacing:0;white-space:nowrap}
+.cell span{word-break:keep-all}
+.cell .sp{display:inline-flex;align-items:center;justify-content:center;width:1.6em;height:1.6em;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #111;color:#111;font-style:normal;font-weight:600;font-size:.9em;vertical-align:middle;overflow:visible}
 </style>
 </head>
 <body>
@@ -236,6 +238,8 @@ const isPast=(date,h,m=0)=>new Date(`${date}T${pad(h)}:${pad(m)}:00`)<new Date()
 const isGolf=tid=>db.trainers.find(t=>t.id==tid)?.sport==="골프";
 const startMins=tid=>isGolf(tid)?[0,30]:[0];
 const span=(h,m,golf)=>{const end=h*60+m+(golf?30:50);return `${pad(h)}:${pad(m)}~${pad(Math.floor(end/60))}:${pad(end%60)}`};
+// 시간표 칸 표시: "필 이혜인 회원이름"
+const shortSport=b=>(db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport||"").charAt(0);
 const bspan=b=>span(b.hour,b.min||0,(b.sport||db.trainers.find(t=>t.id==b.trainerId)?.sport)==="골프");
 const taken=(tid,date,h,m)=>db.bookings.find(b=>b.trainerId==tid&&b.date==date&&b.hour==h&&(m===undefined||(b.min||0)==m)&&b.status!=="취소");
 // 필라테스룸은 1개: 같은 시간에는 강사와 상관없이 1건만
@@ -354,7 +358,7 @@ function timetable(p){
   const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one:S.sport==="전체"||b.sport===S.sport)).sort((a,b)=>(a.min||0)-(b.min||0));
   const cur=ds==fmt(now)&&h==now.getHours();
   return `<td class="${cur?"now":""}">${list.map(b=>{
-   return `<div class="cell" style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}${esc(torg(b.trainerId))}·${esc(b.name)}</span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
+   return `<div class="cell" style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} ${esc(b.name)}</span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
    ${!isPast(ds,h)&&(!one||canEdit(one))?`<button class=add data-a="${ds}|${h}">＋</button>`:""}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
  p.querySelectorAll("[data-f]").forEach(e=>e.onclick=()=>{S.sport=e.dataset.f;render()});
  $("#pv").onclick=()=>{S.week--;render()};$("#nx").onclick=()=>{S.week++;render()};$("#td").onclick=()=>{S.week=0;render()};
