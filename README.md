@@ -33,7 +33,6 @@
 vercel deploy --prod
 ```
 
-## 제한 사항
+## 데이터베이스 (Supabase)
 
-- 예약 데이터는 브라우저(localStorage)에 저장되어 기기 간 공유되지 않습니다.
-- 로그인에 비밀번호가 없습니다.
+`supabase/schema.sql`을 SQL Editor에서 실행한 뒤, Authentication에서 계정을 만들고 파일 아래쪽 안내대로 권한을 연결합니다.

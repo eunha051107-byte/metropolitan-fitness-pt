@@ -10,6 +10,17 @@ const HOSTS = {
   "hotmail.com": ["smtp-mail.outlook.com", 587],
 };
 
+const SB_URL = "https://yauslabubeiidbgokwrl.supabase.co";
+const SB_KEY = "sb_publishable_pOXVaGNzixM8lXEfk8z4-g_iHUTmhMV";
+
+// 로그인한 운영자만 사용할 수 있다
+async function isAdmin(req) {
+  const auth = req.headers.authorization || "";
+  if (!auth.startsWith("Bearer ")) return false;
+  const r = await fetch(`${SB_URL}/rest/v1/profiles?select=role&role=eq.admin`, { headers: { apikey: SB_KEY, Authorization: auth } });
+  return r.ok && (await r.json()).length > 0;
+}
+
 function config() {
   const user = process.env.SMTP_USER || "";
   const pass = process.env.SMTP_PASSWORD || "";
@@ -43,6 +54,7 @@ function build(type, b, admin) {
 }
 
 module.exports = async (req, res) => {
+  if (!(await isAdmin(req).catch(() => false))) return res.status(401).json({ ok: false, reason: "운영자 로그인이 필요합니다" });
   const c = config();
   const ready = !!(c.user && c.pass && c.host && c.admin);
   if (req.method === "GET") {
