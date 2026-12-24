@@ -96,7 +96,7 @@ th{font-weight:400;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
 .card small{color:#77776f}
 .bar{background:var(--dark);height:10px;border-radius:10px;display:inline-block;vertical-align:middle}
 .modal{position:fixed;inset:0;background:rgba(10,10,12,.55);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:9}
-.modal>div{background:var(--soft);padding:40px;max-width:460px;width:92%;border-radius:28px}
+.modal>div{max-height:92vh;max-height:92dvh;overflow-y:auto;box-sizing:border-box;background:var(--soft);padding:40px;max-width:460px;width:92%;border-radius:28px}
 .modal h2{margin-top:0}
 .modal input,.modal select{max-width:none}
 .msg{padding:18px 24px;background:#fff;border-radius:20px;margin:10px 0 20px;line-height:1.6}
@@ -141,6 +141,8 @@ textarea{width:100%;box-sizing:border-box;border:0;border-radius:20px;padding:16
  .row.sports{display:grid;grid-template-columns:repeat(5,auto);gap:5px}.row.sports .chip{padding:10px 0;text-align:center;white-space:nowrap;font-size:13px}
  .row.weeknav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.row.weeknav button{width:100%;margin:0;padding-left:0;padding-right:0;white-space:nowrap}}
 .info{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin:16px 0;text-align:left}.info dt{opacity:.6}.info dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+/* PC: 강사 선택 옆에 주 이동 버튼 */
+@media(min-width:801px){.tools{display:flex;flex-wrap:wrap;align-items:center;column-gap:24px}.tools .weeknav{order:2}}
 .cell .mb{font-weight:inherit}
 .cell .memo{display:block;font-style:normal;font-size:.9em;opacity:.75;white-space:normal}
 @media(max-width:800px){.cell{cursor:pointer}.cell span{white-space:nowrap}.cell small,.cell .mb,.cell button{display:none}
@@ -290,9 +292,43 @@ function showBooking(id){
  const t=db.trainers.find(t=>t.id==b.trainerId);
  const rows=[["일시",`${b.date} ${bspan(b)}`],["종목",b.sport||t?.sport||""],["강사",`${t?.org?t.org+" · ":""}${tname(b.trainerId)}`],["이름",b.name],["구분",b.kind||"회원"],["메모",b.memo||"-"],["상태",b.status]];
  if(b.kind==="투숙객")rows.push(["결제",b.paid?"결제 완료":"미결제"]);
- const m=modal(`<h2>예약 내용</h2><dl class=info>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl><div class=row><button id=no>닫기</button>${canEdit(b.trainerId)?`<button class=sec id=cancel>예약 취소</button>`:""}</div>`);
+ const m=modal(`<h2>예약 내용</h2><dl class=info>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl><div class=row><button id=no>닫기</button>${canEdit(b.trainerId)?`<button class=sec id=edit>수정</button><button class=sec id=cancel>예약 취소</button>`:""}</div>`);
  m.querySelector("#no").onclick=()=>m.remove();
+ const ed=m.querySelector("#edit");if(ed)ed.onclick=()=>{m.remove();editBooking(id)};
  const c=m.querySelector("#cancel");if(c)c.onclick=()=>{m.remove();confirmBox("이 예약을 취소할까요?",()=>{const x=db.bookings.find(x=>x.id==id);if(x){x.status="취소";save();render()}})};
+}
+function editBooking(id){
+ const b=db.bookings.find(x=>x.id==id);if(!b||!canEdit(b.trainerId))return;
+ const ts=db.trainers.filter(t=>canEdit(t.id));
+ const m=modal(`<h2>예약 수정</h2><label>날짜</label><input type=date id=d value="${b.date}">
+  <label>시간</label><select id=tm></select><label>강사</label><select id=t>${ts.map(t=>`<option value=${t.id} ${t.id==b.trainerId?"selected":""}>${esc(tfull(t))}</option>`).join("")}</select>
+  <label>구분</label><div class=row>${["회원","투숙객"].map(k=>`<span class="chip ${(b.kind||"회원")===k?"on":""}" data-k2=${k}>${k}</span>`).join("")}</div>
+  <label>이름</label><input id=n><label>메모</label><input id=memo><div class=row><button id=ok>저장</button><button class=sec id=no>닫기</button></div>`);
+ const q=s=>m.querySelector(s);
+ q("#n").value=b.name;q("#memo").value=b.memo||"";
+ // 강사에 따라 시작 시간이 다르다 (골프는 30분 단위)
+ const fill=()=>{const tid=+q("#t").value,cur=q("#tm").value||`${b.hour}:${b.min||0}`,[ch,cm]=cur.split(":").map(Number);
+  q("#tm").innerHTML=[...Array(H1-H0+1)].flatMap((_,i)=>startMins(tid).map(x=>`<option value="${H0+i}:${x}">${span(H0+i,x,isGolf(tid))}</option>`)).join("");
+  q("#tm").value=`${ch}:${startMins(tid).includes(cm)?cm:0}`};
+ q("#t").onchange=fill;fill();
+ let kind=b.kind||"회원";m.querySelectorAll("[data-k2]").forEach(c=>c.onclick=()=>{kind=c.dataset.k2;m.querySelectorAll("[data-k2]").forEach(x=>x.classList.toggle("on",x===c))});
+ q("#no").onclick=()=>m.remove();
+ q("#ok").onclick=()=>{
+  const tid=+q("#t").value,date=q("#d").value,[h,min]=q("#tm").value.split(":").map(Number),name=q("#n").value.trim(),memo=q("#memo").value.trim();
+  if(!date)return alert("날짜를 선택하세요.");
+  if(!name)return alert("이름을 입력하세요.");
+  const sport=db.trainers.find(t=>t.id==tid).sport;
+  const moved=tid!=b.trainerId||date!==b.date||h!==b.hour||min!==(b.min||0);
+  // 겹침 검사에서 지금 고치는 예약 자신은 뺀다
+  const clash=()=>{if(!moved)return "";const others=db.bookings.filter(x=>x.id!=id&&x.date===date&&x.hour===h&&x.status!=="취소");
+   if(others.some(x=>x.trainerId==tid&&(x.min||0)===min))return "이미 예약된 시간입니다.";
+   if(sport==="필라테스"&&others.some(x=>x.sport==="필라테스"))return ROOM_MSG;return ""};
+  const apply=()=>{const x=db.bookings.find(x=>x.id==id);
+   if(!x||x.status==="취소"){m.remove();render();return alert("이미 취소되었거나 없는 예약입니다.")}
+   const err=clash();if(err)return alert(err);
+   Object.assign(x,{trainerId:tid,sport,date,hour:h,min,name,kind,memo});save();m.remove();render()};
+  const err=clash();if(err)return alert(err);
+  if(moved&&blocked(tid,date,h))confirmBox(`${esc(tname(tid))} 강사의 OFF 시간입니다.<br>그래도 저장할까요?`,apply);else apply()};
 }
 function confirmBox(text,fn){const m=modal(`<p>${text}</p><div class=row><button id=y>확인</button><button class=sec id=n>닫기</button></div>`);
  m.querySelector("#y").onclick=()=>{m.remove();fn()};m.querySelector("#n").onclick=()=>m.remove()}
@@ -385,8 +421,8 @@ function timetable(p){
  const wide=S.wide??fmt(now); // 넓게 볼 날짜 (처음엔 오늘)
  const bs=db.bookings.filter(b=>active(b)&&b.status!=="완료"||b.status==="완료");
  p.innerHTML+=`${!one?`<div class="row sports">${["전체",...SPORTS].map(s=>`<span class="chip ${S.sport==s?"on":""}" data-f=${s}>${s}</span>`).join("")}</div>`:""}
- <div class="row weeknav"><button class=sec id=pv>이전 주</button><button class=sec id=td>오늘</button><button class=sec id=nx>다음 주</button></div>
- <div class=row><label style="margin:0">강사</label><select id=tr style="width:auto"><option value=0>전체 강사</option>${db.trainers.map(t=>`<option value=${t.id} ${t.id==one?"selected":""}>${esc(tfull(t))}</option>`).join("")}</select></div>
+ <div class=tools><div class="row weeknav"><button class=sec id=pv>이전 주</button><button class=sec id=td>오늘</button><button class=sec id=nx>다음 주</button></div>
+ <div class=row><label style="margin:0">강사</label><select id=tr style="width:auto"><option value=0>전체 강사</option>${db.trainers.map(t=>`<option value=${t.id} ${t.id==one?"selected":""}>${esc(tfull(t))}</option>`).join("")}</select></div></div>
  <div class=scroll><table class=tt><tr><th></th>${days.map(d=>dayHead(d).replace('<th class="',`<th data-day=${fmt(d)} class="${fmt(d)===wide?"w ":""}`)).join("")}</tr>
  ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr class="${S.week===0&&h===now.getHours()?"nowrow":""}" style="--now:${now.getMinutes()/.6}%"><td class=h>${pad(h)}:00</td>${days.map(d=>{const ds=fmt(d);
   const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one:S.sport==="전체"||b.sport===S.sport)).sort((a,b)=>(a.min||0)-(b.min||0));
