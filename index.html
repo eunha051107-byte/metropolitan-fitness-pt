@@ -272,8 +272,7 @@ const blocked=(tid,date,h)=>db.blocks.includes(`${tid}|${date}|${h}`);
 
 const dueList=()=>db.bookings.filter(b=>b.kind==="투숙객"&&!b.paid&&(b.status==="예약"||b.status==="완료")&&canEdit(b.trainerId)&&isPast(b.date,b.hour,b.min||0));
 const dueDot=m=>{const n=m==="결제 대기"?dueList().length:0;return n?`<i class=dot>${n}</i>`:""};
-const newCount=()=>db.bookings.filter(b=>b.status==="확인대기"&&!b.seen).length;
-function updateTitle(){const n=S.role==="admin"?newCount():0;document.title=(n?`(${n}) `:"")+"Metropolitan Fitness Club · PT 예약"}
+function updateTitle(){document.title="Metropolitan Fitness Club · PT 예약"}
 const MAIL_TITLE={request:"예약 요청 알림",confirm:"예약 확정",reject:"예약 거절 안내",test:"테스트 메일"};
 async function mail(type,b={}){
  const booking={...b,trainer:b.trainerId?tname(b.trainerId):""};
@@ -282,7 +281,7 @@ async function mail(type,b={}){
  try{const r=await fetch("/api/mail",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+((await sb.auth.getSession()).data.session?.access_token||"")},body:JSON.stringify({type,booking})});
   const j=await r.json();log.status=j.ok?"발송완료":"실패";log.reason=j.ok?"":j.reason||"";if(j.to)log.to=j.to;
  }catch(e){log.status="실패";log.reason="서버에 연결할 수 없음 (로컬 파일로 열면 발송되지 않습니다)"}
- save();if(S.tab==="예약 확인"&&!document.querySelector(".modal"))render();
+ save();
  return log;
 }
 function modal(html){const m=document.createElement("div");m.className="modal";m.innerHTML=`<div>${html}</div>`;
@@ -334,7 +333,7 @@ function confirmBox(text,fn){const m=modal(`<p>${text}</p><div class=row><button
  m.querySelector("#y").onclick=()=>{m.remove();fn()};m.querySelector("#n").onclick=()=>m.remove()}
 
 const MENUS={guest:["PT 예약","내 예약 조회","강사 소개"],trainer:["주간 시간표","예약 관리","결제 대기"],
- admin:["주간 시간표","예약 확인","결제 대기","대시보드","전체 예약","업체 문의","강사 관리","운영 설정"]};
+ admin:["주간 시간표","결제 대기","대시보드","전체 예약","업체 문의","강사 관리","운영 설정"]};
 let view="guest";
 function render(){
  const app=$("#app");
@@ -352,12 +351,12 @@ function render(){
  if(S.role!=="admin")view=S.role;
  const menus=MENUS[view];if(!menus.includes(S.tab))S.tab=menus[0];
  const label={guest:"투숙객",trainer:"강사",admin:"운영자"}[S.role];
- const nc=S.role==="admin"?newCount():0;updateTitle();
+ updateTitle();
  app.innerHTML=`<div class=top><div class=who>${label} 로그인</div><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><div class=right><button class=sec id=pw>비밀번호 변경</button> <button class=sec id=out>로그아웃</button></div></div>
   <div class=layout><div class=side>
-  ${menus.map(m=>`<a class="${m==S.tab?"on":""}" data-m="${m}">${m}${m==="예약 확인"&&nc?`<i class=dot>${nc}</i>`:""}${dueDot(m)}</a>`).join("")}
+  ${menus.map(m=>`<a class="${m==S.tab?"on":""}" data-m="${m}">${m}${dueDot(m)}</a>`).join("")}
   </div><div class=main>
-  ${S.role==="admin"?`<div class=tabs>${[["guest","투숙객"],["trainer","강사"],["admin","운영자"]].map(v=>`<a class="${view==v[0]?"on":""}" data-v=${v[0]}>${v[1]}${v[0]==="admin"&&view!=="admin"&&nc?`<i class=dot>${nc}</i>`:""}</a>`).join("")}</div>`:""}
+  ${S.role==="admin"?`<div class=tabs>${[["guest","투숙객"],["trainer","강사"],["admin","운영자"]].map(v=>`<a class="${view==v[0]?"on":""}" data-v=${v[0]}>${v[1]}</a>`).join("")}</div>`:""}
   <div id=page class=panel></div></div></div>`;
  const logo=app.querySelector(".top .logo");
  if(S.role!=="guest"){logo.style.cursor="pointer";logo.onclick=()=>{view=S.role;S.tab="주간 시간표";render();scrollTo(0,0)}}
@@ -500,16 +499,7 @@ function trainerManage(p){
 }
 
 /* ---------- admin ---------- */
-function confirmPage(p){
- const pend=sortB(db.bookings.filter(b=>b.status==="확인대기"));
- p.innerHTML+=bookingTable(pend,b=>`<button data-ok=${b.id}>확정</button> <button class=danger data-no=${b.id}>거절</button>`)+
- `<h2>메일 발송 내역</h2>${db.emails.length?`<div class=scroll><table><tr><th>시간</th><th>수신</th><th>제목</th><th>결과</th></tr>${db.emails.slice(0,30).map(e=>`<tr><td>${e.time}</td><td>${esc(e.to)}</td><td>${esc(e.subject)}</td><td>${e.status} ${esc(e.reason)}</td></tr>`).join("")}</table></div>`:"<p>내역이 없습니다.</p>"}`;
- p.querySelectorAll("[data-ok]").forEach(e=>e.onclick=()=>{const b=db.bookings.find(x=>x.id==e.dataset.ok);b.status="예약";
-  save();mail("confirm",b);render()});
- p.querySelectorAll("[data-no]").forEach(e=>e.onclick=()=>{const b=db.bookings.find(x=>x.id==e.dataset.no);b.status="취소";
-  save();mail("reject",b);render()});
- if(pend.some(b=>!b.seen)){pend.forEach(b=>b.seen=true);save();document.querySelectorAll(".dot").forEach(d=>d.remove());updateTitle()}
-}
+const mailLog=()=>`<h2>메일 발송 내역</h2>${db.emails.length?`<div class=scroll><table><tr><th>시간</th><th>수신</th><th>제목</th><th>결과</th></tr>${db.emails.slice(0,30).map(e=>`<tr><td>${e.time}</td><td>${esc(e.to)}</td><td>${esc(e.subject)}</td><td>${e.status} ${esc(e.reason)}</td></tr>`).join("")}</table></div>`:"<p>내역이 없습니다.</p>"}`;
 function dashboard(p){
  const t=fmt(new Date());const B=db.bookings;
  const per=db.trainers.map(x=>[x.name,B.filter(b=>b.trainerId==x.id&&b.status!=="취소").length]);const mx=Math.max(1,...per.map(x=>x[1]));
@@ -611,22 +601,23 @@ function settings(p){
  <div class=msg>메일 계정은 보안을 위해 서버(Vercel 환경변수)에 저장됩니다.<br>
  <b>SMTP_USER</b> 발송 계정 이메일 · <b>SMTP_PASSWORD</b> 앱 비밀번호 · <b>ADMIN_EMAIL</b> 예약 요청을 받을 운영자 이메일<br>
  Gmail은 2단계 인증 후 <a href="https://myaccount.google.com/apppasswords" target=_blank>앱 비밀번호</a> 16자리, 네이버는 메일 설정에서 IMAP/SMTP 사용 후 비밀번호를 사용합니다.</div>`;
+ p.innerHTML+=mailLog();
  sb.auth.getSession().then(({data})=>fetch("/api/mail",{headers:{Authorization:"Bearer "+data.session?.access_token}})).then(r=>r.json()).then(j=>{$("#ms").innerHTML=j.ready?`✅ 발송 가능 — 발송 계정 <b>${esc(j.sender)}</b> (${esc(j.host)}) → 운영자 <b>${esc(j.admin)}</b>`:"⚠️ 서버에 메일 계정이 설정되지 않았습니다."})
   .catch(()=>{$("#ms").textContent="⚠️ 서버에 연결할 수 없습니다. (배포된 사이트에서만 메일이 발송됩니다)"});
  $("#ts").onclick=async()=>{const b=$("#ts");b.disabled=true;b.textContent="발송 중…";const l=await mail("test");b.disabled=false;b.textContent="테스트 메일 보내기";
-  alert(l.status==="발송완료"?`발송 완료: ${l.to}`:`발송 실패: ${l.reason}`)};
+  alert(l.status==="발송완료"?`발송 완료: ${l.to}`:`발송 실패: ${l.reason}`);render()};
 }
 
 const PAGES={
  guest:{"PT 예약":guestBook,"내 예약 조회":guestLookup,"강사 소개":trainerList},
  trainer:{"주간 시간표":timetable,"예약 관리":trainerManage,"결제 대기":payPage},
- admin:{"주간 시간표":timetable,"예약 확인":confirmPage,"결제 대기":payPage,"대시보드":dashboard,"전체 예약":allBookings,"업체 문의":inquiryPage,"강사 관리":trainerAdmin,"운영 설정":settings}
+ admin:{"주간 시간표":timetable,"결제 대기":payPage,"대시보드":dashboard,"전체 예약":allBookings,"업체 문의":inquiryPage,"강사 관리":trainerAdmin,"운영 설정":settings}
 };
 document.addEventListener("mousedown",()=>mouseDown=true,true);document.addEventListener("mouseup",()=>mouseDown=false,true);
 render();
 signedIn().then(render).catch(e=>alert("데이터를 불러오지 못했습니다: "+e.message));
 setInterval(async()=>{
- const idle=()=>S.role&&!S.mustChange&&!pending&&!mouseDown&&["주간 시간표","예약 확인","결제 대기"].includes(S.tab)&&!document.querySelector(".modal")&&document.activeElement?.tagName!=="SELECT";
+ const idle=()=>S.role&&!S.mustChange&&!pending&&!mouseDown&&["주간 시간표","결제 대기"].includes(S.tab)&&!document.querySelector(".modal")&&document.activeElement?.tagName!=="SELECT";
  if(!idle())return;try{await load();if(idle())render()}catch(e){}
 },20000);
 </script>
