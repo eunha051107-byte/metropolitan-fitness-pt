@@ -144,6 +144,14 @@ textarea{width:100%;box-sizing:border-box;border:0;border-radius:20px;padding:16
 /* PC: 강사 선택 옆에 주 이동 버튼 */
 @media(min-width:801px){.tools{display:flex;flex-wrap:wrap;align-items:center;column-gap:24px}.tools .weeknav{order:2}}
 .qa{background:#fff;border-radius:16px;padding:12px 16px;margin:8px 0}.qa summary{cursor:pointer;line-height:1.7}
+.schw{max-height:75vh;overflow:auto}
+.schn{margin:6px 0;font-size:12px;line-height:1.5}
+table.sch{border-collapse:separate;border-spacing:0;width:auto;background:#fff;font-size:11px;color:#111}
+table.sch td{padding:4px 5px;text-align:center;white-space:nowrap;border:0;line-height:1.35;background:#fff;color:#111;min-width:14px}
+table.sch td.l{box-shadow:inset -1px -1px 0 #999}
+table.sch td.nm{position:sticky;left:0;z-index:2;font-weight:700}
+table.sch td.td{box-shadow:inset 2px 0 0 #d92d2d,inset -2px 0 0 #d92d2d}
+table.sch td[data-n]{cursor:pointer;background-image:linear-gradient(225deg,#d92d2d 5px,transparent 5px)}
 .cell .mb{font-weight:inherit}
 .cell .memo{display:block;font-style:normal;font-size:.9em;opacity:.75;white-space:normal}
 @media(max-width:800px){.cell{cursor:pointer}.cell span{white-space:nowrap}.cell small,.cell .mb,.cell button{display:none}
@@ -337,7 +345,7 @@ function confirmBox(text,fn){const m=modal(`<p>${text}</p><div class=row><button
  m.querySelector("#y").onclick=()=>{m.remove();fn()};m.querySelector("#n").onclick=()=>m.remove()}
 
 const MENUS={rep:["주간 시간표","PT 문의"],guest:["PT 예약","내 예약 조회","강사 소개"],trainer:["주간 시간표","예약 관리","결제 대기"],
- admin:["주간 시간표","결제 대기","대시보드","전체 예약","PT 문의","강사 관리","운영 설정"]};
+ admin:["주간 시간표","결제 대기","대시보드","전체 예약","PT 문의","근무 스케줄","강사 관리","운영 설정"]};
 let view="guest";
 function render(){
  const app=$("#app");
@@ -660,11 +668,117 @@ function settings(p){
   alert(l.status==="발송완료"?`발송 완료: ${l.to}`:`발송 실패: ${l.reason}`);render()};
 }
 
+/* ---------- 근무 스케줄 (운영자) ---------- */
+// 엑셀을 브라우저에서 읽어 표 모양(값·색·병합·메모)만 저장한다. 파일 자체는 저장하지 않는다.
+let xlsxLib;
+const loadExcel=()=>xlsxLib??=new Promise((ok,no)=>{const s=document.createElement("script");
+ s.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";s.integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz";s.crossOrigin="anonymous";
+ s.onload=()=>ok(window.ExcelJS);s.onerror=()=>{xlsxLib=null;s.remove();no(new Error("엑셀 읽기 도구를 불러오지 못했습니다"))};document.head.appendChild(s)});
+async function readSchedule(file){
+ const X=await loadExcel(),wb=new X.Workbook();await wb.xlsx.load(await file.arrayBuffer());
+ const ws=wb.worksheets.find(w=>w.state==="visible"); // 숨긴 시트는 올리지 않는다
+ if(!ws)throw new Error("보이는 시트가 없습니다");
+ // 엑셀 테마 색
+ const xml=Object.values(wb.model.themes||{})[0]||"";
+ const theme=["lt1","dk1","lt2","dk2","accent1","accent2","accent3","accent4","accent5","accent6"].map(n=>{const m=xml.match(new RegExp(`<a:${n}>[\\s\\S]*?(?:lastClr|val)="([0-9A-Fa-f]{6})"`));return m?m[1]:null});
+ const color=c=>{if(!c)return "";let h=c.argb?c.argb.slice(-6):c.theme!==undefined?theme[c.theme]:null;if(!h)return "";
+  const t=c.tint||0;return "#"+[0,2,4].map(i=>{const v=parseInt(h.slice(i,i+2),16);return Math.round(t<0?v*(1+t):v+(255-v)*t).toString(16).padStart(2,"0")}).join("")};
+ const text=c=>{let v=c.value;if(v&&typeof v==="object"&&("formula" in v||"sharedFormula" in v))v=c.result??"";
+  if(v==null)return "";
+  if(typeof v==="number"){const f=c.numFmt||"";if(f.includes("%"))return Math.round(v*100)+"%";if(/0\.0(?!0)/.test(f))return v.toFixed(1);return String(Math.round(v*100)/100)}
+  if(v instanceof Date)return `${v.getUTCMonth()+1}/${v.getUTCDate()}`;
+  if(typeof v==="object")return v.error||(v.richText||[]).map(r=>r.text).join("")||v.text||"";
+  return String(v)};
+ const note=c=>{const n=c.note;return n?(typeof n==="string"?n:(n.texts||[]).map(t=>t.text).join("")).trim():""};
+ // 조건부 서식 ("특정 글자를 포함하면 색칠": DO, AL, WO 등)
+ const colNum=s=>[...s].reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0);
+ const rules=(ws.conditionalFormattings||[]).flatMap(cf=>{
+  const areas=cf.ref.split(" ").map(a=>{const m=a.match(/([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?/);return m&&[colNum(m[1]),+m[2],colNum(m[3]||m[1]),+(m[4]||m[2])]}).filter(Boolean);
+  return cf.rules.filter(x=>x.type==="containsText").map(x=>({areas,find:(x.formulae?.[0]?.match(/SEARCH\("([^"]*)"/)?.[1]??x.text??"").toLowerCase(),priority:x.priority,style:x.style||{}}))
+ }).filter(x=>x.find).sort((a,b)=>a.priority-b.priority);
+ // 글자가 있는 범위까지만 보여준다
+ let r1=1e9,r2=0,c1=1e9,c2=0;
+ ws.eachRow((row,r)=>row.eachCell((c,i)=>{if(text(c).trim()){r1=Math.min(r1,r);r2=Math.max(r2,r);c1=Math.min(c1,i);c2=Math.max(c2,i)}}));
+ if(!r2)throw new Error("내용이 없는 시트입니다");
+ if(r2-r1>200||c2-c1>100)throw new Error("표가 너무 큽니다");
+ const span={},skip=new Set();
+ for(const m of ws.model.merges||[]){const[,a,b,c,d]=m.match(/([A-Z]+)(\d+):([A-Z]+)(\d+)/);const x1=colNum(a),y1=+b,x2=Math.min(colNum(c),c2),y2=Math.min(+d,r2);
+  for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++)if(x!==x1||y!==y1)skip.add(y+","+x);
+  span[y1+","+x1]=[y2-y1+1,x2-x1+1]}
+ const rows=[];
+ for(let r=r1;r<=r2;r++){const cells=[];
+  for(let i=c1;i<=c2;i++){if(skip.has(r+","+i))continue;const c=ws.getCell(r,i),o={c:i-c1,v:text(c)};
+   if(c.fill?.type==="pattern"&&c.fill.pattern==="solid"){const bg=color(c.fill.fgColor);if(bg&&bg!=="#ffffff")o.bg=bg}
+   const fg=color(c.font?.color);if(fg&&fg!=="#000000")o.fg=fg;
+   if(c.font?.bold)o.b=1;
+   if(c.border?.top||c.border?.left||c.border?.right||c.border?.bottom)o.l=1;
+   const hit=rules.find(x=>x.areas.some(([x1,y1,x2,y2])=>i>=x1&&i<=x2&&r>=y1&&r<=y2)&&o.v.toLowerCase().includes(x.find));
+   if(hit){const bg=color(hit.style.fill?.bgColor||hit.style.fill?.fgColor),f=color(hit.style.font?.color);if(bg)o.bg=bg;if(f)o.fg=f==="#000000"?undefined:f;if(hit.style.font?.bold)o.b=1}
+   const s=span[r+","+i];if(s){o.rs=s[0];o.cs=s[1]}
+   const n=note(c);if(n)o.n=n.slice(0,500);
+   cells.push(o)}
+  rows.push(cells)}
+ const title=rows.flat().find(o=>o.v.trim())?.v.trim()||ws.name;
+ const num=file.name.match(/(20\d\d)\D{0,3}(1[0-2]|0?[1-9])(?!\d)/);
+ const word=title.match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(20\d\d)/i);
+ const month=num?`${num[1]}-${pad(+num[2])}`:word?`${word[2]}-${pad("janfebmaraprmayjunjulaugsepoctnovdec".indexOf(word[1].toLowerCase())/3+1)}`:"";
+ return {month,data:{title,rows}};
+}
+// 저장해 둔 표를 그린다
+function scheduleTable(d,month){
+ const hex=v=>/^#[0-9a-f]{6}$/i.test(v||"")?v:"";
+ const all=d.rows.flat(),name=all.find(o=>o.v.trim()==="Name"),days=d.rows.findIndex(row=>row.some(o=>o.v==="1")&&row.some(o=>o.v==="28"));
+ const now=new Date(),today=days>=0&&month===fmt(now).slice(0,7)?d.rows[days].find(o=>o.v===String(now.getDate()))?.c:undefined;
+ const lone=row=>{const f=row.filter(o=>o.v.trim());return f.length===1&&f[0].v.trim().length>12?f[0].v.trim():""};
+ const note=list=>list.map(lone).filter(Boolean).map(v=>`<p class=schn>${esc(v)}</p>`).join("");
+ const top=d.rows.slice(0,Math.max(days,0)),rest=d.rows.slice(Math.max(days,0));
+ const table=`<div class="scroll schw"><table class=sch>${d.rows.map((row,r)=>lone(row)?"":`<tr>${row.map(o=>{
+  const cls=[o.l?"l":"",name&&o.c===name.c&&days>=0&&r>=days?"nm":"",today!==undefined&&o.c===today&&r>=days&&!(o.cs>1)&&(r<days+2||row.some(x=>x.c===name?.c&&x.v))?"td":""].filter(Boolean).join(" ");
+  const st=[hex(o.bg)?`background:${o.bg}`:"",hex(o.fg)?`color:${o.fg}`:"",o.b?"font-weight:700":""].filter(Boolean).join(";");
+  return `<td${o.rs>1?` rowspan=${+o.rs}`:""}${o.cs>1?` colspan=${+o.cs}`:""}${cls?` class="${cls}"`:""}${st?` style="${st}"`:""}${o.n?` data-n="${esc(o.n)}"`:""}>${esc(o.v).replace(/\n/g,"<br>")}</td>`}).join("")}</tr>`).join("")}</table></div>`;
+ return note(top)+table+note(rest);
+}
+function schedulePage(p){
+ p.innerHTML+=`<div class=row><label style="margin:0">월</label><select id=sm style="width:auto"></select><button id=up>엑셀 올리기</button><input type=file id=fx accept=".xlsx" hidden></div><div id=sv><p>불러오는 중…</p></div>`;
+ const q=s=>p.querySelector(s),view=q("#sv");
+ const show=async()=>{
+  const{data:list,error}=await sb.from("schedules").select("month").order("month",{ascending:false});
+  if(!view.isConnected)return;
+  if(error){view.innerHTML=`<p>⚠️ 스케줄을 불러오지 못했습니다. (${esc(error.message)})</p>`;return}
+  if(!list.length){q("#sm").hidden=true;view.innerHTML="<p>[엑셀 올리기]를 눌러 근무 스케줄 파일을 올려 주세요.</p>";return}
+  const months=list.map(x=>x.month);if(!months.includes(S.sm))S.sm=months.includes(fmt(new Date()).slice(0,7))?fmt(new Date()).slice(0,7):months[0];
+  q("#sm").hidden=false;q("#sm").innerHTML=months.map(m=>`<option value="${esc(m)}" ${m===S.sm?"selected":""}>${esc(m.replace("-","년 "))}월</option>`).join("");
+  const month=S.sm,{data,error:e2}=await sb.from("schedules").select("data,updated_at").eq("month",month).single();
+  if(!view.isConnected||month!==S.sm)return;
+  if(e2){view.innerHTML=`<p>⚠️ 스케줄을 불러오지 못했습니다. (${esc(e2.message)})</p>`;return}
+  view.innerHTML=`${scheduleTable(data.data,month)}<p><small>올린 시각 ${new Date(data.updated_at).toLocaleString("ko-KR")} · 빨간 모서리 칸은 누르면 메모가 보입니다.</small></p>`;
+  view.querySelectorAll("[data-n]").forEach(c=>c.onclick=()=>{const m=modal(`<p style="white-space:pre-wrap">${esc(c.dataset.n)}</p><button class=sec>닫기</button>`);m.querySelector("button").onclick=()=>m.remove()});
+  // 오늘 날짜가 보이게 옆으로 넘긴다
+  const t=view.querySelector("td.td"),n=view.querySelector("td.nm"),w=view.querySelector(".schw");
+  if(t&&n)w.scrollLeft=Math.max(0,t.offsetLeft-n.offsetWidth-t.offsetWidth*3);
+ };
+ q("#sm").onchange=e=>{S.sm=e.target.value;show()};
+ q("#up").onclick=()=>q("#fx").click();
+ q("#fx").onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;
+  const btn=q("#up");btn.disabled=true;btn.textContent="읽는 중…";const done=()=>{btn.disabled=false;btn.textContent="엑셀 올리기"};
+  try{
+   const x=await readSchedule(file);
+   const month=x.month||(prompt("몇 월 스케줄인가요? (예: 2026-12)")||"").trim();
+   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return done();
+   const{data:old,error}=await sb.from("schedules").select("month").eq("month",month);if(error)throw error;
+   const put=async()=>{const{error}=await sb.from("schedules").upsert({month,data:x.data,updated_at:new Date().toISOString()});
+    if(error)return alert("저장 실패: "+error.message);S.sm=month;show()};
+   if(old.length)confirmBox(`${month} 스케줄이 이미 있습니다.<br>새 파일로 바꿀까요?`,put);else await put();
+  }catch(err){alert("올리지 못했습니다: "+err.message)}
+  done()};
+ show();
+}
+
 const PAGES={
  guest:{"PT 예약":guestBook,"내 예약 조회":guestLookup,"강사 소개":trainerList},
  trainer:{"주간 시간표":timetable,"예약 관리":trainerManage,"결제 대기":payPage,"PT 문의":leadInquiry},
  rep:{"주간 시간표":timetable,"PT 문의":leadInquiry},
- admin:{"주간 시간표":timetable,"결제 대기":payPage,"대시보드":dashboard,"전체 예약":allBookings,"PT 문의":inquiryPage,"강사 관리":trainerAdmin,"운영 설정":settings}
+ admin:{"주간 시간표":timetable,"결제 대기":payPage,"대시보드":dashboard,"전체 예약":allBookings,"PT 문의":inquiryPage,"근무 스케줄":schedulePage,"강사 관리":trainerAdmin,"운영 설정":settings}
 };
 document.addEventListener("mousedown",()=>mouseDown=true,true);document.addEventListener("mouseup",()=>mouseDown=false,true);
 render();
