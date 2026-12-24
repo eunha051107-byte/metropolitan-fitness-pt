@@ -491,7 +491,9 @@ function downloadCsv(list){
  a.download=`PT예약_${S.from||"처음"}_${S.to||"끝"}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 // 업체 대표에게 예약 문의 메일
-const ORGS=["드림런","템포디올","블랙피쉬"];
+const ORGS=["드림런","블랙피쉬","템포디올"];
+const ORG_SPORTS={드림런:"헬스,필라테스",블랙피쉬:"수영",템포디올:"골프"};
+const orgLabel=o=>ORG_SPORTS[o]?`${o} (${ORG_SPORTS[o]})`:o;
 function inquiryPage(p){
  const d=S.draft??={ids:[],subject:"[PT 예약 문의]",text:""};
  p.innerHTML+=`<div id=iq><p>불러오는 중…</p></div>`;
@@ -499,12 +501,12 @@ function inquiryPage(p){
  sb.from("org_contacts").select("*").order("org").order("name").then(({data,error})=>{
   if(!box.isConnected)return;
   if(error){box.innerHTML=`<p>⚠️ 대표 목록을 불러오지 못했습니다. (${esc(error.message)})</p>`;return}
-  box.innerHTML=`<label>업체 선택</label><div class=row>${ORGS.map(o=>`<span class="chip" data-org=${o}>${o}</span>`).join("")}</div><label>받는 대표</label>${data.map(c=>`<div class=due><label class=pick><input type=checkbox ${c.org==="전체"?"checked disabled":`data-id=${c.id} ${d.ids.includes(c.id)?"checked":""}`}> <b>${c.org==="전체"?"모든 업체 (항상 받음)":esc(c.org)}</b> ${esc(c.name)}<br><small>${esc(c.email)}</small></label><button data-del=${c.id}>삭제</button></div>`).join("")||"<p>아래에서 대표를 먼저 등록해 주세요.</p>"}
+  box.innerHTML=`<label>업체 선택</label><div class=row>${ORGS.map(o=>`<span class="chip" data-org=${o}>${orgLabel(o)}</span>`).join("")}</div><label>받는 대표</label>${data.map(c=>`<div class=due><label class=pick><input type=checkbox ${c.org==="전체"?"checked disabled":`data-id=${c.id} ${d.ids.includes(c.id)?"checked":""}`}> <b>${c.org==="전체"?"모든 업체 (항상 받음)":esc(orgLabel(c.org))}</b> ${esc(c.name)}<br><small>${esc(c.email)}</small></label><button data-del=${c.id}>삭제</button></div>`).join("")||"<p>아래에서 대표를 먼저 등록해 주세요.</p>"}
   <label>제목</label><input id=is maxlength=100 value="${esc(d.subject).replace(/"/g,"&quot;")}">
   <label>문의 내용</label><textarea id=ib rows=8 maxlength=3000 placeholder="희망 날짜, 시간, 종목, 인원 등을 적어주세요.">${esc(d.text)}</textarea>
   <div class=row><button id=send>메일 보내기</button></div><p id=ir></p>
   <details ${data.length?"":"open"}><summary>대표 등록</summary>
-  <label>업체</label><select id=co>${ORGS.map(o=>`<option>${o}</option>`).join("")}<option value="전체">전체 (모든 업체 메일 함께 받기)</option></select>
+  <label>업체</label><select id=co>${ORGS.map(o=>`<option value="${o}">${orgLabel(o)}</option>`).join("")}<option value="전체">전체 (모든 업체 메일 함께 받기)</option></select>
   <label>대표 이름</label><input id=cn maxlength=30><label>메일 주소</label><input id=ce type=email maxlength=100>
   <div class=row><button id=ca>등록</button></div></details>`;
   const q=s=>box.querySelector(s);
