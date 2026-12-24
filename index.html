@@ -253,7 +253,10 @@ const canEdit=tid=>S.role==="admin"||tid==S.me;
 const S={role:null,me:null,tab:null,sport:"전체",week:0,trainer:1001,tt:0,
  g:{sport:"헬스",tid:null,date:null,hour:null},filter:"전체",bf:"전체",look:null};
 
-const tname=id=>(db.trainers.find(t=>t.id==id)||{name:"(삭제됨)"}).name;
+// 강사 번호 0 = 필라테스룸 대여 (운영자만 등록)
+const ROOM=0;
+const tname=id=>id==ROOM?"룸대여":(db.trainers.find(t=>t.id==id)||{name:"(삭제됨)"}).name;
+const isPilates=tid=>db.trainers.find(t=>t.id==tid)?.sport==="필라테스";
 const torg=id=>{const t=db.trainers.find(t=>t.id==id);return t?t.org||t.name:"(삭제됨)"};
 const tfull=t=>t.org?`${t.org} · ${t.name}`:t.name;
 const active=b=>b.status!=="취소";
@@ -267,7 +270,7 @@ const shortSport=b=>(db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport||"")
 const bspan=b=>span(b.hour,b.min||0,(b.sport||db.trainers.find(t=>t.id==b.trainerId)?.sport)==="골프");
 const taken=(tid,date,h,m)=>db.bookings.find(b=>b.trainerId==tid&&b.date==date&&b.hour==h&&(m===undefined||(b.min||0)==m)&&b.status!=="취소");
 // 필라테스룸은 1개: 같은 시간에는 강사와 상관없이 1건만
-const roomBusy=(tid,date,h)=>db.trainers.find(t=>t.id==tid)?.sport==="필라테스"&&db.bookings.some(b=>b.sport==="필라테스"&&b.date==date&&b.hour==h&&b.status!=="취소");
+const roomBusy=(tid,date,h)=>(tid==ROOM||isPilates(tid))&&db.bookings.some(b=>b.sport==="필라테스"&&b.date==date&&b.hour==h&&b.status!=="취소");
 const ROOM_MSG="필라테스룸이 이미 예약된 시간입니다.";
 const blocked=(tid,date,h)=>db.blocks.includes(`${tid}|${date}|${h}`);
 
@@ -290,7 +293,7 @@ function modal(html){const m=document.createElement("div");m.className="modal";m
 function showBooking(id){
  const b=db.bookings.find(x=>x.id==id);if(!b)return;
  const t=db.trainers.find(t=>t.id==b.trainerId);
- const rows=[["일시",`${b.date} ${bspan(b)}`],["종목",b.sport||t?.sport||""],["강사",`${t?.org?t.org+" · ":""}${tname(b.trainerId)}`],["이름",b.name],["구분",b.kind||"회원"],["메모",b.memo||"-"],["상태",b.status]];
+ const rows=[["일시",`${b.date} ${bspan(b)}`],["종목",b.sport||t?.sport||""],[b.trainerId==ROOM?"유형":"강사",`${t?.org?t.org+" · ":""}${tname(b.trainerId)}`],["이름",b.name],["구분",b.kind||"회원"],["메모",b.memo||"-"],["상태",b.status]];
  if(b.kind==="투숙객")rows.push(["결제",b.paid?"결제 완료":"미결제"]);
  const m=modal(`<h2>예약 내용</h2><dl class=info>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl><div class=row><button id=no>닫기</button>${canEdit(b.trainerId)?`<button class=sec id=edit>수정</button><button class=sec id=cancel>예약 취소</button>`:""}</div>`);
  m.querySelector("#no").onclick=()=>m.remove();
@@ -301,7 +304,7 @@ function editBooking(id){
  const b=db.bookings.find(x=>x.id==id);if(!b||!canEdit(b.trainerId))return;
  const ts=db.trainers.filter(t=>canEdit(t.id));
  const m=modal(`<h2>예약 수정</h2><label>날짜</label><input type=date id=d value="${b.date}">
-  <label>시간</label><select id=tm></select><label>강사</label><select id=t>${ts.map(t=>`<option value=${t.id} ${t.id==b.trainerId?"selected":""}>${esc(tfull(t))}</option>`).join("")}</select>
+  <label>시간</label><select id=tm></select><label>강사</label><select id=t>${ts.map(t=>`<option value=${t.id} ${t.id==b.trainerId?"selected":""}>${esc(tfull(t))}</option>`).join("")}${S.role==="admin"?`<option value=${ROOM} ${b.trainerId==ROOM?"selected":""}>필라테스룸 대여</option>`:""}</select>
   <label>구분</label><div class=row>${["회원","투숙객"].map(k=>`<span class="chip ${(b.kind||"회원")===k?"on":""}" data-k2=${k}>${k}</span>`).join("")}</div>
   <label>이름</label><input id=n><label>메모</label><input id=memo><div class=row><button id=ok>저장</button><button class=sec id=no>닫기</button></div>`);
  const q=s=>m.querySelector(s);
@@ -317,7 +320,7 @@ function editBooking(id){
   const tid=+q("#t").value,date=q("#d").value,[h,min]=q("#tm").value.split(":").map(Number),name=q("#n").value.trim(),memo=q("#memo").value.trim();
   if(!date)return alert("날짜를 선택하세요.");
   if(!name)return alert("이름을 입력하세요.");
-  const sport=db.trainers.find(t=>t.id==tid).sport;
+  const sport=tid==ROOM?"필라테스":db.trainers.find(t=>t.id==tid).sport;
   const moved=tid!=b.trainerId||date!==b.date||h!==b.hour||min!==(b.min||0);
   // 겹침 검사에서 지금 고치는 예약 자신은 뺀다
   const clash=()=>{if(!moved)return "";const others=db.bookings.filter(x=>x.id!=id&&x.date===date&&x.hour===h&&x.status!=="취소");
@@ -425,10 +428,11 @@ function timetable(p){
  <div class=row><label style="margin:0">강사</label><select id=tr style="width:auto"><option value=0>전체 강사</option>${db.trainers.map(t=>`<option value=${t.id} ${t.id==one?"selected":""}>${esc(tfull(t))}</option>`).join("")}</select></div></div>
  <div class=scroll><table class=tt><tr><th></th>${days.map(d=>dayHead(d).replace('<th class="',`<th data-day=${fmt(d)} class="${fmt(d)===wide?"w ":""}`)).join("")}</tr>
  ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr class="${S.week===0&&h===now.getHours()?"nowrow":""}" style="--now:${now.getMinutes()/.6}%"><td class=h>${pad(h)}:00</td>${days.map(d=>{const ds=fmt(d);
-  const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one:S.sport==="전체"||b.sport===S.sport)).sort((a,b)=>(a.min||0)-(b.min||0));
+  const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one||(b.trainerId==ROOM&&isPilates(one)):S.sport==="전체"||b.sport===S.sport)).sort((a,b)=>(a.min||0)-(b.min||0));
   const cur=ds==fmt(now)&&h==now.getHours();
   return `<td class="${cur?"now":""}${ds===wide?" w":""}">${list.map(b=>{
-   return `<div class="cell${b.kind==="투숙객"&&!b.paid?" due-cell":""}" data-o=${b.id} style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} <b class=mb>${esc(b.name)}${b.memo?`<em class=memo>${esc(b.memo)}</em>`:""}</b></span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
+   const hide=b.trainerId==ROOM&&S.role!=="admin";
+   return `<div class="cell${b.kind==="투숙객"&&!b.paid?" due-cell":""}" ${hide?"":`data-o=${b.id}`} style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${hide?"":esc(b.name)+" / "}${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} <b class=mb>${hide?"":esc(b.name)}${b.memo&&!hide?`<em class=memo>${esc(b.memo)}</em>`:""}</b></span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
    ${!isPast(ds,h)&&(!one||canEdit(one))?`<button class=add data-a="${ds}|${h}">＋</button>`:""}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
 // 예약 칸을 누르면 예약 내용 보기
 p.querySelectorAll("[data-o]").forEach(c=>c.onclick=e=>{if(!e.target.closest("button"))showBooking(+c.dataset.o)});
@@ -442,7 +446,8 @@ p.querySelectorAll("[data-f]").forEach(e=>e.onclick=()=>{S.sport=e.dataset.f;ren
 }
 function addLesson(ds,h){
  const ts=db.trainers.filter(t=>canEdit(t.id)&&(!S.tt||t.id==S.tt));
- const m=modal(`<h2>${ds} ${pad(h)}:00 강습 등록</h2><label>강사</label><select id=t>${ts.map(t=>`<option value=${t.id}>${esc(tfull(t))}</option>`).join("")}</select><div id=mw><label>시작 시간</label><select id=mi></select></div>
+ const rent=S.role==="admin"&&(!S.tt||isPilates(S.tt));
+ const m=modal(`<h2>${ds} ${pad(h)}:00 예약 등록</h2><label>강사${rent?" / 룸대여":""}</label><select id=t>${ts.map(t=>`<option value=${t.id}>${esc(tfull(t))}</option>`).join("")}${rent?`<option value=${ROOM}>필라테스룸 대여</option>`:""}</select><div id=mw><label>시작 시간</label><select id=mi></select></div>
   <label>구분</label><div class=row>${["회원","투숙객"].map((k,i)=>`<span class="chip ${i?"":"on"}" data-k2=${k}>${k}</span>`).join("")}</div><label>이름</label><input id=n><label>메모</label><input id=memo><div class=row><button id=ok>등록</button><button class=sec id=no>닫기</button></div>`);
  const sel=m.querySelector("#t"),mi=m.querySelector("#mi");
  const fill=()=>{const tid=+sel.value;m.querySelector("#mw").style.display=isGolf(tid)?"":"none";
@@ -454,8 +459,9 @@ function addLesson(ds,h){
  m.querySelector("#ok").onclick=()=>{const tid=+m.querySelector("#t").value,min=isGolf(tid)?+mi.value:0,n=m.querySelector("#n").value.trim();
   if(!n)return alert("이름을 입력하세요.");if(taken(tid,ds,h,min))return alert("이미 예약된 시간입니다.");
   if(roomBusy(tid,ds,h))return alert(ROOM_MSG);
+  const sport=tid==ROOM?"필라테스":db.trainers.find(t=>t.id==tid).sport;
   const add=()=>{if(taken(tid,ds,h,min))return alert("이미 예약된 시간입니다.");if(roomBusy(tid,ds,h))return alert(ROOM_MSG);
-  db.bookings.push({id:newId(),trainerId:tid,sport:db.trainers.find(t=>t.id==tid).sport,name:n,kind,memo:m.querySelector("#memo").value.trim(),phone:"",email:"",date:ds,hour:h,min,status:"예약"});
+  db.bookings.push({id:newId(),trainerId:tid,sport,name:n,kind,memo:m.querySelector("#memo").value.trim(),phone:"",email:"",date:ds,hour:h,min,status:"예약"});
   save();m.remove();render()};
   if(blocked(tid,ds,h))confirmBox(`${esc(tname(tid))} 강사의 OFF 시간입니다.<br>그래도 예약할까요?`,add);else add()};
 }
@@ -481,7 +487,7 @@ function onoff(p){
 }
 function payPage(p){
  p.innerHTML+=`<p>투숙객 예약은 예약 시간이 되면 여기에 올라옵니다. 결제를 받으면 [결제 완료]를 누르세요.</p>`+
-  (sortB(dueList()).map(b=>`<div class=due><div><b>${esc(b.name)}</b> · ${esc(tname(b.trainerId))} 강사<br>${b.date} ${bspan(b)}${b.memo?`<br>메모: ${esc(b.memo)}`:""}</div><button data-pay=${b.id}>결제 완료</button></div>`).join("")||"<p>결제 대기 중인 투숙객이 없습니다.</p>");
+  (sortB(dueList()).map(b=>`<div class=due><div><b>${esc(b.name)}</b> · ${esc(tname(b.trainerId))}${b.trainerId==ROOM?"":" 강사"}<br>${b.date} ${bspan(b)}${b.memo?`<br>메모: ${esc(b.memo)}`:""}</div><button data-pay=${b.id}>결제 완료</button></div>`).join("")||"<p>결제 대기 중인 투숙객이 없습니다.</p>");
  p.querySelectorAll("[data-pay]").forEach(e=>e.onclick=()=>{const b=db.bookings.find(x=>x.id==e.dataset.pay);
   confirmBox(`${esc(b.name)} 님 결제를 완료 처리할까요?`,()=>{b.paid=true;save();render()})});
 }
