@@ -152,6 +152,7 @@ table.sch td.l{box-shadow:inset -1px -1px 0 #999}
 table.sch td.nm{position:sticky;left:0;z-index:2;font-weight:700}
 table.sch td.td{box-shadow:inset 2px 0 0 #d92d2d,inset -2px 0 0 #d92d2d}
 table.sch td[data-n]{cursor:pointer;background-image:linear-gradient(225deg,#d92d2d 5px,transparent 5px)}
+.menus{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:10px 0 24px}
 .cell .mb{font-weight:inherit}
 .cell .memo{display:block;font-style:normal;font-size:.9em;opacity:.75;white-space:normal}
 @media(max-width:800px){.cell{cursor:pointer}.cell span{white-space:nowrap}.cell small,.cell .mb,.cell button{display:none}
@@ -246,7 +247,7 @@ async function signedIn(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return;
  const{data}=ok(await sb.from("profiles").select("*").eq("user_id",session.user.id).maybeSingle());
  if(!data){await sb.auth.signOut();return alert("권한이 등록되지 않은 계정입니다. 운영자에게 문의하세요.")}
- await load();S.mustChange=(data.role!=="admin"||!!session.user.email?.endsWith("@pt.example.com"))&&!session.user.user_metadata?.pw_changed;S.role=data.role;S.lead=data.lead_org||null;S.me=data.trainer_id;S.trainer=data.trainer_id||db.trainers[0]?.id;S.tt=0;view=data.role;S.tab=null;
+ await load();S.mustChange=(data.role!=="admin"||!!session.user.email?.endsWith("@pt.example.com"))&&!session.user.user_metadata?.pw_changed;S.role=data.role;S.lead=data.lead_org||null;S.owner=!!data.menu_owner;S.hidden=(await sb.from("menu_settings").select("hidden")).data?.[0]?.hidden||[];S.me=data.trainer_id;S.trainer=data.trainer_id||db.trainers[0]?.id;S.tt=0;view=data.role;S.tab=null;
 }
 // 강사는 핸드폰번호, 운영자는 이메일로 로그인
 const loginEmail=v=>v.includes("@")?v.trim():v.replace(/\D/g,"")+"@pt.example.com";
@@ -361,12 +362,14 @@ function render(){
   <form id=cf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=p1 type=password placeholder="새 비밀번호 (6자 이상)" autocomplete=new-password><input id=p2 type=password placeholder="한 번 더" autocomplete=new-password><button>변경하고 시작</button></form></div>`;
   $("#cf").onsubmit=async e=>{e.preventDefault();if(await changePw($("#p1").value,$("#p2").value)){S.mustChange=false;render()}};return}
  if(S.role!=="admin")view=S.role;
- const menus=view==="trainer"&&S.lead&&S.role!=="admin"?[...MENUS.trainer,"PT 문의"]:MENUS[view];if(!menus.includes(S.tab))S.tab=menus[0];
+ const base=view==="trainer"&&S.lead&&S.role!=="admin"?[...MENUS.trainer,"PT 문의"]:MENUS[view];
+ // 꺼 둔 메뉴는 숨긴다 (지정 계정은 흐리게 보이고 계속 쓸 수 있음)
+ const off=m=>view!=="guest"&&!!S.hidden?.includes(m),menus=base.filter(m=>S.owner||!off(m));if(!menus.includes(S.tab))S.tab=menus[0];
  const label={guest:"투숙객",trainer:"강사",admin:"운영자",rep:"대표·팀장"}[S.role];
  updateTitle();
  app.innerHTML=`<div class=top><div class=who>${label} 로그인</div><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><div class=right><button class=sec id=pw>비밀번호 변경</button> <button class=sec id=out>로그아웃</button></div></div>
   <div class=layout><div class=side>
-  ${menus.map(m=>`<a class="${m==S.tab?"on":""}" data-m="${m}">${m}${dueDot(m)}</a>`).join("")}
+  ${menus.map(m=>`<a class="${m==S.tab?"on":""}" data-m="${m}"${off(m)?` style="opacity:.4"`:""}>${m}${dueDot(m)}</a>`).join("")}
   </div><div class=main>
   ${S.role==="admin"?`<div class=tabs>${[["guest","투숙객"],["trainer","강사"],["admin","운영자"]].map(v=>`<a class="${view==v[0]?"on":""}" data-v=${v[0]}>${v[1]}</a>`).join("")}</div>`:""}
   <div id=page class=panel></div></div></div>`;
@@ -378,6 +381,7 @@ function render(){
   m.querySelector("#no").onclick=()=>m.remove();
   m.querySelector("#ok").onclick=async()=>{if(await changePw(m.querySelector("#p1").value,m.querySelector("#p2").value)){m.remove();alert("비밀번호를 바꿨습니다.")}}};
  $("#out").onclick=async()=>{await queue;await sb.auth.signOut();location.reload()};
+ if(!S.tab){$("#page").innerHTML="<p>사용할 수 있는 메뉴가 없습니다. 운영자에게 문의하세요.</p>";return}
  const fn=PAGES[view][S.tab];$("#page").innerHTML=`<div class=eyebrow>${{guest:"Guest",trainer:"Trainer",admin:"Operator",rep:"Partner"}[view]}</div><h1>${S.tab}</h1>`;fn($("#page"));
 }
 
@@ -662,8 +666,14 @@ function settings(p){
  <b>SMTP_USER</b> 발송 계정 이메일 · <b>SMTP_PASSWORD</b> 앱 비밀번호 · <b>ADMIN_EMAIL</b> 예약 요청을 받을 운영자 이메일<br>
  Gmail은 2단계 인증 후 <a href="https://myaccount.google.com/apppasswords" target=_blank>앱 비밀번호</a> 16자리, 네이버는 메일 설정에서 IMAP/SMTP 사용 후 비밀번호를 사용합니다.</div>`;
  p.innerHTML+=mailLog();
+ if(S.owner){const names=[...new Set([...MENUS.admin,...MENUS.trainer,...MENUS.rep])];
+  p.querySelector("h1").insertAdjacentHTML("afterend",`<h2>메뉴 켜기/끄기</h2><p>끈 메뉴는 다른 계정의 사이드 메뉴에서 사라집니다. (새로고침 후 적용)</p><div class=menus>${names.map(n=>`<label class=pick><input type=checkbox data-menu="${n}" ${S.hidden.includes(n)?"":"checked"}> ${n}</label>`).join("")}</div>`)}
  sb.auth.getSession().then(({data})=>fetch("/api/mail",{headers:{Authorization:"Bearer "+data.session?.access_token}})).then(r=>r.json()).then(j=>{$("#ms").innerHTML=j.ready?`✅ 발송 가능 — 발송 계정 <b>${esc(j.sender)}</b> (${esc(j.host)}) → 운영자 <b>${esc(j.admin)}</b>`:"⚠️ 서버에 메일 계정이 설정되지 않았습니다."})
   .catch(()=>{$("#ms").textContent="⚠️ 서버에 연결할 수 없습니다. (배포된 사이트에서만 메일이 발송됩니다)"});
+ p.querySelectorAll("[data-menu]").forEach(e=>e.onchange=async()=>{
+  const hidden=[...p.querySelectorAll("[data-menu]")].filter(x=>!x.checked).map(x=>x.dataset.menu);
+  const{error}=await sb.from("menu_settings").update({hidden}).eq("id",1).select().single();
+  if(error)alert("저장 실패: "+error.message);else S.hidden=hidden;render()});
  $("#ts").onclick=async()=>{const b=$("#ts");b.disabled=true;b.textContent="발송 중…";const l=await mail("test");b.disabled=false;b.textContent="테스트 메일 보내기";
   alert(l.status==="발송완료"?`발송 완료: ${l.to}`:`발송 실패: ${l.reason}`);render()};
 }
