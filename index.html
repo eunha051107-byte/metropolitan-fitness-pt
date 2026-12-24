@@ -141,6 +141,10 @@ th small{display:block;font-size:10px;letter-spacing:0}
 .tt th.w,.tt td.w{min-width:240px;width:240px;max-width:none}
 @media(max-width:800px){.tt th.w,.tt td.w{min-width:154px;width:154px;max-width:none}
  .tt td.w .cell span{white-space:normal}.tt td.w .mb{display:inline}.tt td.w small{display:block}.tt td.w .cell button{display:block}}
+.logo img{height:46px;width:auto;vertical-align:middle}
+.hero .logo img{height:56px;filter:brightness(0) invert(.93)}
+@media(max-width:800px){.logo img{height:30px}.hero .logo img{height:44px}}
+.hero h1{margin-bottom:48px}
 </style>
 </head>
 <body>
@@ -280,21 +284,20 @@ function render(){
  const app=$("#app");
  const key=[view,S.tab,S.tt,S.week].join(),pos=key===S.key?[...app.querySelectorAll(".scroll")].map(e=>[e.scrollLeft,e.scrollTop]):[];
  setTimeout(()=>{S.key=[view,S.tab,S.tt,S.week].join();app.querySelectorAll(".scroll").forEach((e,i)=>{if(pos[i]){e.scrollLeft=pos[i][0];e.scrollTop=pos[i][1]}})});
- if(!S.role){app.innerHTML=`<div class=hero><div class=logo>metropolitan</div><div class=eyebrow>Metropolitan Fitness Club</div><h1>Personal Training</h1>
-  <p>헬스 · 수영 · 골프 · 필라테스<br>당신만을 위한 단 하나의 트레이닝을 예약하세요.</p>
+ if(!S.role){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><h1>PT Scheduler</h1>
   <form id=lf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=le placeholder="핸드폰번호 또는 이메일" autocomplete=username required><input id=lp type=password placeholder="비밀번호" autocomplete=current-password required><button>로그인</button></form>
   <div class=row><button disabled>투숙객 (준비 중)</button></div></div>`;
   $("#lf").onsubmit=async e=>{e.preventDefault();const{error}=await sb.auth.signInWithPassword({email:loginEmail($("#le").value),password:$("#lp").value});
    if(error)return alert("로그인하지 못했습니다. 아이디와 비밀번호를 확인하세요.");
    try{await signedIn()}catch(err){alert("데이터를 불러오지 못했습니다: "+err.message)}render()};return}
- if(S.mustChange){app.innerHTML=`<div class=hero><div class=logo>metropolitan</div><h2 style="color:inherit">새 비밀번호를 정해 주세요</h2><p>처음 로그인하셨습니다. 임시 비밀번호를 바꿔야 이용할 수 있습니다.</p>
+ if(S.mustChange){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><h2 style="color:inherit">새 비밀번호를 정해 주세요</h2><p>처음 로그인하셨습니다. 임시 비밀번호를 바꿔야 이용할 수 있습니다.</p>
   <form id=cf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=p1 type=password placeholder="새 비밀번호 (6자 이상)" autocomplete=new-password><input id=p2 type=password placeholder="한 번 더" autocomplete=new-password><button>변경하고 시작</button></form></div>`;
   $("#cf").onsubmit=async e=>{e.preventDefault();if(await changePw($("#p1").value,$("#p2").value)){S.mustChange=false;render()}};return}
  if(S.role!=="admin")view=S.role;
  const menus=MENUS[view];if(!menus.includes(S.tab))S.tab=menus[0];
  const label={guest:"투숙객",trainer:"강사",admin:"운영자"}[S.role];
  const nc=S.role==="admin"?newCount():0;updateTitle();
- app.innerHTML=`<div class=top><div class=who>${label} 로그인</div><div class=logo>metropolitan</div><div class=right><button class=sec id=pw>비밀번호 변경</button> <button class=sec id=out>로그아웃</button></div></div>
+ app.innerHTML=`<div class=top><div class=who>${label} 로그인</div><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><div class=right><button class=sec id=pw>비밀번호 변경</button> <button class=sec id=out>로그아웃</button></div></div>
   <div class=layout><div class=side>
   ${menus.map(m=>`<a class="${m==S.tab?"on":""}" data-m="${m}">${m}${m==="예약 확인"&&nc?`<i class=dot>${nc}</i>`:""}</a>`).join("")}
   </div><div class=main>
