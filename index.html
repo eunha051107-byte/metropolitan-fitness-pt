@@ -143,7 +143,7 @@ th small{display:block;font-size:10px;letter-spacing:0}
 .tt th[data-day]{cursor:pointer}
 .tt th.w,.tt td.w{min-width:240px;width:240px;max-width:none}
 @media(max-width:800px){.tt th.w,.tt td.w{min-width:154px;width:154px;max-width:none}
- .tt td.w .cell span{white-space:normal}.tt td.w .mb{display:inline}.tt td.w small{display:block}.tt td.w .cell button{display:block}}
+ .tt td.w .cell span{white-space:normal}.tt td.w .mb{display:inline}.tt td.w small{display:block}.tt td.w .cell button{display:block}.tt td.w .cell:not(.open) .memo{display:none}}
 .logo img{height:46px;width:auto;vertical-align:middle}
 .hero .logo img{height:56px;filter:brightness(0) invert(.93)}
 @media(max-width:800px){.logo img{height:30px}.hero .logo img{height:44px}}
@@ -375,7 +375,7 @@ function timetable(p){
   const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one:S.sport==="전체"||b.sport===S.sport)).sort((a,b)=>(a.min||0)-(b.min||0));
   const cur=ds==fmt(now)&&h==now.getHours();
   return `<td class="${cur?"now":""}${ds===wide?" w":""}">${list.map(b=>{
-   return `<div class="cell${S.open==b.id?" open":""}${b.kind==="투숙객"&&!b.paid?" due-cell":""}" data-o=${b.id} style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} <b class=mb>${esc(b.name)}${b.kind==="투숙객"?" (투숙객)":""}${b.memo?`<em class=memo>${esc(b.memo)}</em>`:""}</b></span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
+   return `<div class="cell${S.open==b.id?" open":""}${b.kind==="투숙객"&&!b.paid?" due-cell":""}" data-o=${b.id} style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} <b class=mb>${esc(b.name)}${b.memo?`<em class=memo>${esc(b.memo)}</em>`:""}</b></span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
    ${!isPast(ds,h)&&(!one||canEdit(one))?`<button class=add data-a="${ds}|${h}">＋</button>`:""}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
  // 모바일: 칸을 누르면 회원이름·골프 시간·× 펼치기
 p.querySelectorAll("[data-o]").forEach(c=>c.onclick=e=>{if(e.target.closest("button"))return;S.open=c.classList.toggle("open")?+c.dataset.o:null;
