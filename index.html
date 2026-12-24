@@ -612,10 +612,10 @@ function inquiryHistory(box){
   const open=[...box.querySelectorAll("details[open]")].map(e=>e.dataset.q),lead=S.role==="admin"?null:S.lead;
   const can=r=>S.lead==="전체"||r.org===S.lead;
   box.innerHTML=a.data.map(x=>{
-   const res=b.data.filter(r=>r.inquiry_id===x.id&&(!lead||r.org===lead));
+   const res=b.data.filter(r=>r.inquiry_id===x.id&&(!lead||lead==="전체"||r.org===lead));
    if(lead&&!res.length)return "";
-   const chips=res.map(r=>`<span class=st>${lead?"":r.org+" "}${r.status}</span>`).join(" ");
-   const body=res.map(r=>can(r)?`<div class=qr data-org="${esc(r.org)}">${lead?"":`<p><b>${esc(r.org)}</b></p>`}<label>처리 상태</label><select class=qs>${STATES.map(v=>`<option ${v===r.status?"selected":""}>${v}</option>`).join("")}</select>
+   const chips=res.map(r=>`<span class=st>${lead&&lead!=="전체"?"":r.org+" "}${r.status}</span>`).join(" ");
+   const body=res.map(r=>can(r)?`<div class=qr data-org="${esc(r.org)}">${lead&&lead!=="전체"?"":`<p><b>${esc(r.org)}</b></p>`}<label>처리 상태</label><select class=qs>${STATES.map(v=>`<option ${v===r.status?"selected":""}>${v}</option>`).join("")}</select>
     <label>처리 내용</label><textarea class=qm rows=3 maxlength=1000 placeholder="예) 12/28 10:00 예약 확정">${esc(r.memo)}</textarea>
     <div class=row><button class=qv>저장</button></div></div>`
     :`<p style="white-space:pre-wrap"><b>${esc(r.org)}</b> · ${r.status}${r.updated_at?` <small>(${when(r.updated_at)})</small>`:""}<br>${esc(r.memo||"처리 내용 없음")}</p>`).join("");
@@ -628,7 +628,7 @@ function inquiryHistory(box){
 }
 // 대표·팀장 화면
 function leadInquiry(p){
- p.innerHTML+=`<p>${esc(S.lead||"")} 앞으로 온 문의입니다. 눌러서 처리 상태와 내용을 저장해 주세요.</p><div id=ih><p>불러오는 중…</p></div>`;
+ p.innerHTML+=`<p>${S.lead==="전체"?"모든 업체의":esc(S.lead||"")+" 앞으로 온"} 문의입니다. 눌러서 처리 상태와 내용을 저장해 주세요.</p><div id=ih><p>불러오는 중…</p></div>`;
  inquiryHistory(p.querySelector("#ih"));
 }
 function trainerAdmin(p){
