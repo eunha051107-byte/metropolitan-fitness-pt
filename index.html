@@ -236,9 +236,9 @@ async function load(){
 }
 async function signedIn(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return;
- const{data}=ok(await sb.from("profiles").select("role,trainer_id").eq("user_id",session.user.id).maybeSingle());
+ const{data}=ok(await sb.from("profiles").select("*").eq("user_id",session.user.id).maybeSingle());
  if(!data){await sb.auth.signOut();return alert("권한이 등록되지 않은 계정입니다. 운영자에게 문의하세요.")}
- await load();S.mustChange=data.role==="trainer"&&!session.user.user_metadata?.pw_changed;S.role=data.role;S.me=data.trainer_id;S.trainer=data.trainer_id||db.trainers[0]?.id;S.tt=0;view=data.role;S.tab=null;
+ await load();S.mustChange=data.role!=="admin"&&!session.user.user_metadata?.pw_changed;S.role=data.role;S.lead=data.role==="admin"?null:data.lead_org||null;S.me=data.trainer_id;S.trainer=data.trainer_id||db.trainers[0]?.id;S.tt=0;view=data.role;S.tab=null;
 }
 // 강사는 핸드폰번호, 운영자는 이메일로 로그인
 const loginEmail=v=>v.includes("@")?v.trim():v.replace(/\D/g,"")+"@pt.example.com";
@@ -336,7 +336,7 @@ function editBooking(id){
 function confirmBox(text,fn){const m=modal(`<p>${text}</p><div class=row><button id=y>확인</button><button class=sec id=n>닫기</button></div>`);
  m.querySelector("#y").onclick=()=>{m.remove();fn()};m.querySelector("#n").onclick=()=>m.remove()}
 
-const MENUS={guest:["PT 예약","내 예약 조회","강사 소개"],trainer:["주간 시간표","예약 관리","결제 대기"],
+const MENUS={rep:["주간 시간표","PT 문의"],guest:["PT 예약","내 예약 조회","강사 소개"],trainer:["주간 시간표","예약 관리","결제 대기"],
  admin:["주간 시간표","결제 대기","대시보드","전체 예약","PT 문의","강사 관리","운영 설정"]};
 let view="guest";
 function render(){
@@ -353,8 +353,8 @@ function render(){
   <form id=cf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=p1 type=password placeholder="새 비밀번호 (6자 이상)" autocomplete=new-password><input id=p2 type=password placeholder="한 번 더" autocomplete=new-password><button>변경하고 시작</button></form></div>`;
   $("#cf").onsubmit=async e=>{e.preventDefault();if(await changePw($("#p1").value,$("#p2").value)){S.mustChange=false;render()}};return}
  if(S.role!=="admin")view=S.role;
- const menus=MENUS[view];if(!menus.includes(S.tab))S.tab=menus[0];
- const label={guest:"투숙객",trainer:"강사",admin:"운영자"}[S.role];
+ const menus=view==="trainer"&&S.lead?[...MENUS.trainer,"PT 문의"]:MENUS[view];if(!menus.includes(S.tab))S.tab=menus[0];
+ const label={guest:"투숙객",trainer:"강사",admin:"운영자",rep:"대표·팀장"}[S.role];
  updateTitle();
  app.innerHTML=`<div class=top><div class=who>${label} 로그인</div><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><div class=right><button class=sec id=pw>비밀번호 변경</button> <button class=sec id=out>로그아웃</button></div></div>
   <div class=layout><div class=side>
@@ -370,7 +370,7 @@ function render(){
   m.querySelector("#no").onclick=()=>m.remove();
   m.querySelector("#ok").onclick=async()=>{if(await changePw(m.querySelector("#p1").value,m.querySelector("#p2").value)){m.remove();alert("비밀번호를 바꿨습니다.")}}};
  $("#out").onclick=async()=>{await queue;await sb.auth.signOut();location.reload()};
- const fn=PAGES[view][S.tab];$("#page").innerHTML=`<div class=eyebrow>${{guest:"Guest",trainer:"Trainer",admin:"Operator"}[view]}</div><h1>${S.tab}</h1>`;fn($("#page"));
+ const fn=PAGES[view][S.tab];$("#page").innerHTML=`<div class=eyebrow>${{guest:"Guest",trainer:"Trainer",admin:"Operator",rep:"Partner"}[view]}</div><h1>${S.tab}</h1>`;fn($("#page"));
 }
 
 /* ---------- guest ---------- */
@@ -433,7 +433,7 @@ function timetable(p){
   return `<td class="${cur?"now":""}${ds===wide?" w":""}">${list.map(b=>{
    const hide=b.trainerId==ROOM&&S.role!=="admin";
    return `<div class="cell${b.kind==="투숙객"&&!b.paid?" due-cell":""}" ${hide?"":`data-o=${b.id}`} style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${hide?"":esc(b.name)+" / "}${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} <b class=mb>${hide?"":esc(b.name)}${b.memo&&!hide?`<em class=memo>${esc(b.memo)}</em>`:""}</b></span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
-   ${!isPast(ds,h)&&(!one||canEdit(one))?`<button class=add data-a="${ds}|${h}">＋</button>`:""}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
+   ${S.role!=="rep"&&!isPast(ds,h)&&(!one||canEdit(one))?`<button class=add data-a="${ds}|${h}">＋</button>`:""}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
 // 예약 칸을 누르면 예약 내용 보기
 p.querySelectorAll("[data-o]").forEach(c=>c.onclick=e=>{if(!e.target.closest("button"))showBooking(+c.dataset.o)});
 p.querySelectorAll("[data-day]").forEach(e=>e.onclick=()=>{S.wide=e.dataset.day===wide?"":e.dataset.day;render()});
@@ -585,6 +585,9 @@ function inquiryPage(p){
     const names=to.filter(c=>c.org!=="전체").map(c=>c.org+" "+c.name).join(", ")||to.map(c=>c.name).join(", ");
     const{data:row,error:e1}=await sb.from("inquiries").insert({recipients:names,subject:d.subject.trim(),body:d.text.trim()}).select().single();
     if(e1){out.textContent="⚠️ 문의 내역을 저장하지 못해 메일을 보내지 않았습니다. ("+e1.message+")";btn.disabled=false;return}
+    const orgs=[...new Set(to.map(c=>c.org).filter(o=>o!=="전체"))];
+    if(orgs.length){const{error}=await sb.from("inquiry_responses").insert(orgs.map(org=>({inquiry_id:row.id,org})));
+     if(error){await sb.from("inquiries").update({send_result:"발송 안 함"}).eq("id",row.id);history();out.textContent="⚠️ 업체별 처리 칸을 만들지 못해 메일을 보내지 않았습니다. ("+error.message+")";btn.disabled=false;return}}
     let result="결과 확인 필요";
     try{const r=await fetch("/api/mail",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+((await sb.auth.getSession()).data.session?.access_token||"")},body:JSON.stringify({type:"inquiry",ids:to.map(c=>c.id),subject:d.subject,text:d.text})});
      const j=await r.json();
@@ -596,22 +599,36 @@ function inquiryPage(p){
     history();btn.disabled=false})};
  });
 }
-// 보낸 문의와 처리 결과. 반환값을 부르면 다시 불러온다
+// 문의 내역. 운영자는 업체별 처리 결과를 보고, 대표·팀장은 본인 업체 것을 처리한다. 반환값을 부르면 다시 불러온다
 function inquiryHistory(box){
+ const STATES=["답변 대기","처리 중","처리 완료"];
+ const when=v=>new Date(v).toLocaleString("ko-KR",{dateStyle:"short",timeStyle:"short"});
  const load=async()=>{
-  const{data,error}=await sb.from("inquiries").select("*").order("created_at",{ascending:false}).limit(200);
+  const[a,b]=await Promise.all([sb.from("inquiries").select("*").order("created_at",{ascending:false}).limit(200),
+   sb.from("inquiry_responses").select("*").order("inquiry_id",{ascending:false}).limit(600)]);
   if(!box.isConnected)return;
+  const error=a.error||b.error;
   if(error){box.innerHTML=`<p>⚠️ 문의 내역을 불러오지 못했습니다. (${esc(error.message)})</p>`;return}
-  const open=[...box.querySelectorAll("details[open]")].map(e=>e.dataset.q);
-  box.innerHTML=data.map(x=>`<details class=qa data-q=${x.id} ${open.includes(String(x.id))?"open":""}><summary><span class=st>${x.status}</span> <b>${esc(x.subject)}</b><br><small>${new Date(x.created_at).toLocaleString("ko-KR",{dateStyle:"short",timeStyle:"short"})} · ${esc(x.recipients)}${x.send_result==="발송 완료"?"":" · ⚠️ "+esc(x.send_result)}</small></summary>
-   <p style="white-space:pre-wrap">${esc(x.body)}</p>
-   <label>처리 상태</label><select class=qs>${["답변 대기","처리 중","처리 완료"].map(v=>`<option ${v===x.status?"selected":""}>${v}</option>`).join("")}</select>
-   <label>처리 내용</label><textarea class=qm rows=3 maxlength=1000 placeholder="예) 12/28 10:00 드림런 서민정 강사로 예약 확정">${esc(x.memo)}</textarea>
-   <div class=row><button class=qv>저장</button></div></details>`).join("")||"<p>아직 보낸 문의가 없습니다.</p>";
-  box.querySelectorAll("details").forEach(e=>e.querySelector(".qv").onclick=async()=>{
-   const{error}=await sb.from("inquiries").update({status:e.querySelector(".qs").value,memo:e.querySelector(".qm").value.trim()}).eq("id",+e.dataset.q).select().single();
+  const open=[...box.querySelectorAll("details[open]")].map(e=>e.dataset.q),lead=S.lead;
+  box.innerHTML=a.data.map(x=>{
+   const res=b.data.filter(r=>r.inquiry_id===x.id&&(!lead||r.org===lead));
+   if(lead&&!res.length)return "";
+   const chips=res.map(r=>`<span class=st>${lead?"":r.org+" "}${r.status}</span>`).join(" ");
+   const body=lead?`<label>처리 상태</label><select class=qs>${STATES.map(v=>`<option ${v===res[0].status?"selected":""}>${v}</option>`).join("")}</select>
+    <label>처리 내용</label><textarea class=qm rows=3 maxlength=1000 placeholder="예) 12/28 10:00 예약 확정">${esc(res[0].memo)}</textarea>
+    <div class=row><button class=qv>저장</button></div>`
+    :res.map(r=>`<p style="white-space:pre-wrap"><b>${esc(r.org)}</b> · ${r.status}${r.updated_at?` <small>(${when(r.updated_at)})</small>`:""}<br>${esc(r.memo||"처리 내용 없음")}</p>`).join("");
+   return `<details class=qa data-q=${x.id} ${open.includes(String(x.id))?"open":""}><summary>${chips} <b>${esc(x.subject)}</b><br><small>${when(x.created_at)}${lead?"":" · "+esc(x.recipients)}${x.send_result==="발송 완료"?"":" · ⚠️ "+esc(x.send_result)}</small></summary>
+    <p style="white-space:pre-wrap">${esc(x.body)}</p>${body}</details>`}).join("")||`<p>${lead?"받은 문의가 없습니다.":"아직 보낸 문의가 없습니다."}</p>`;
+  if(lead)box.querySelectorAll("details").forEach(e=>e.querySelector(".qv").onclick=async()=>{
+   const{error}=await sb.from("inquiry_responses").update({status:e.querySelector(".qs").value,memo:e.querySelector(".qm").value.trim()}).eq("inquiry_id",+e.dataset.q).eq("org",lead).select().single();
    if(error)return alert("저장 실패: "+error.message);alert("저장했습니다.");load()})};
  load();return load;
+}
+// 대표·팀장 화면
+function leadInquiry(p){
+ p.innerHTML+=`<p>${esc(S.lead||"")} 앞으로 온 문의입니다. 눌러서 처리 상태와 내용을 저장해 주세요.</p><div id=ih><p>불러오는 중…</p></div>`;
+ inquiryHistory(p.querySelector("#ih"));
 }
 function trainerAdmin(p){
  p.innerHTML+=`<div class=row><input id=o placeholder="소속" style="width:140px"><input id=n placeholder="이름" style="width:140px"><select id=s style="width:auto">${SPORTS.map(s=>`<option>${s}</option>`).join("")}</select>
@@ -642,7 +659,8 @@ function settings(p){
 
 const PAGES={
  guest:{"PT 예약":guestBook,"내 예약 조회":guestLookup,"강사 소개":trainerList},
- trainer:{"주간 시간표":timetable,"예약 관리":trainerManage,"결제 대기":payPage},
+ trainer:{"주간 시간표":timetable,"예약 관리":trainerManage,"결제 대기":payPage,"PT 문의":leadInquiry},
+ rep:{"주간 시간표":timetable,"PT 문의":leadInquiry},
  admin:{"주간 시간표":timetable,"결제 대기":payPage,"대시보드":dashboard,"전체 예약":allBookings,"PT 문의":inquiryPage,"강사 관리":trainerAdmin,"운영 설정":settings}
 };
 document.addEventListener("mousedown",()=>mouseDown=true,true);document.addEventListener("mouseup",()=>mouseDown=false,true);
