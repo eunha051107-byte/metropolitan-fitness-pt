@@ -134,6 +134,7 @@ th small{display:block;font-size:10px;letter-spacing:0}
 .cell span{word-break:keep-all}
 .cell .sp{display:inline-flex;align-items:center;justify-content:center;width:1.6em;height:1.6em;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #111;color:#111;font-style:normal;font-weight:600;font-size:.9em;vertical-align:middle;overflow:visible}
 .due{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;background:#fff;border-radius:20px;padding:16px 20px;margin-bottom:10px;line-height:1.6}
+.cell.due-cell{box-shadow:inset 0 0 0 2px var(--red)}
 .cell .mb{font-weight:inherit}
 .cell .memo{display:block;font-style:normal;font-size:.9em;opacity:.75;white-space:normal}
 @media(max-width:800px){.cell{cursor:pointer}.cell span{white-space:nowrap}.cell small,.cell .mb,.cell button{display:none}
@@ -374,7 +375,7 @@ function timetable(p){
   const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one:S.sport==="전체"||b.sport===S.sport)).sort((a,b)=>(a.min||0)-(b.min||0));
   const cur=ds==fmt(now)&&h==now.getHours();
   return `<td class="${cur?"now":""}${ds===wide?" w":""}">${list.map(b=>{
-   return `<div class="cell${S.open==b.id?" open":""}" data-o=${b.id} style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} <b class=mb>${esc(b.name)}${b.kind==="투숙객"?" (투숙객)":""}${b.memo?`<em class=memo>${esc(b.memo)}</em>`:""}</b></span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
+   return `<div class="cell${S.open==b.id?" open":""}${b.kind==="투숙객"&&!b.paid?" due-cell":""}" data-o=${b.id} style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} <b class=mb>${esc(b.name)}${b.kind==="투숙객"?" (투숙객)":""}${b.memo?`<em class=memo>${esc(b.memo)}</em>`:""}</b></span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
    ${!isPast(ds,h)&&(!one||canEdit(one))?`<button class=add data-a="${ds}|${h}">＋</button>`:""}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
  // 모바일: 칸을 누르면 회원이름·골프 시간·× 펼치기
 p.querySelectorAll("[data-o]").forEach(c=>c.onclick=e=>{if(e.target.closest("button"))return;S.open=c.classList.toggle("open")?+c.dataset.o:null;
