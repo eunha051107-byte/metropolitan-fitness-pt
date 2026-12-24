@@ -137,6 +137,9 @@ th small{display:block;font-size:10px;letter-spacing:0}
 .cell.due-cell{box-shadow:inset 0 0 0 2px var(--red)}
 textarea{width:100%;box-sizing:border-box;border:0;border-radius:20px;padding:16px 20px;font:inherit;background:#fff;resize:vertical}
 .pick{text-transform:none;letter-spacing:0;color:inherit;font-size:inherit;margin:0;flex:1;min-width:0;overflow-wrap:anywhere}.pick input{width:auto;margin-right:6px}
+@media(max-width:800px){
+ .row.sports{display:grid;grid-template-columns:repeat(5,auto);gap:5px}.row.sports .chip{padding:10px 0;text-align:center;white-space:nowrap;font-size:13px}
+ .row.weeknav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.row.weeknav button{width:100%;margin:0;padding-left:0;padding-right:0;white-space:nowrap}}
 .cell .mb{font-weight:inherit}
 .cell .memo{display:block;font-style:normal;font-size:.9em;opacity:.75;white-space:normal}
 @media(max-width:800px){.cell{cursor:pointer}.cell span{white-space:nowrap}.cell small,.cell .mb,.cell button{display:none}
@@ -369,8 +372,8 @@ function timetable(p){
  const days=weekDays();const now=new Date();
  const wide=S.wide??fmt(now); // 넓게 볼 날짜 (처음엔 오늘)
  const bs=db.bookings.filter(b=>active(b)&&b.status!=="완료"||b.status==="완료");
- p.innerHTML+=`<div class=row>${!one?["전체",...SPORTS].map(s=>`<span class="chip ${S.sport==s?"on":""}" data-f=${s}>${s}</span>`).join("")+"<span style='flex:1'></span>":""}
- <button class=sec id=pv>이전 주</button><button class=sec id=td>오늘</button><button class=sec id=nx>다음 주</button></div>
+ p.innerHTML+=`${!one?`<div class="row sports">${["전체",...SPORTS].map(s=>`<span class="chip ${S.sport==s?"on":""}" data-f=${s}>${s}</span>`).join("")}</div>`:""}
+ <div class="row weeknav"><button class=sec id=pv>이전 주</button><button class=sec id=td>오늘</button><button class=sec id=nx>다음 주</button></div>
  <div class=row><label style="margin:0">강사</label><select id=tr style="width:auto"><option value=0>전체 강사</option>${db.trainers.map(t=>`<option value=${t.id} ${t.id==one?"selected":""}>${esc(tfull(t))}</option>`).join("")}</select></div>
  <div class=scroll><table class=tt><tr><th></th>${days.map(d=>dayHead(d).replace('<th class="',`<th data-day=${fmt(d)} class="${fmt(d)===wide?"w ":""}`)).join("")}</tr>
  ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr class="${S.week===0&&h===now.getHours()?"nowrow":""}" style="--now:${now.getMinutes()/.6}%"><td class=h>${pad(h)}:00</td>${days.map(d=>{const ds=fmt(d);
