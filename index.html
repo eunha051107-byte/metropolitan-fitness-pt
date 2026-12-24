@@ -238,7 +238,7 @@ async function signedIn(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return;
  const{data}=ok(await sb.from("profiles").select("*").eq("user_id",session.user.id).maybeSingle());
  if(!data){await sb.auth.signOut();return alert("권한이 등록되지 않은 계정입니다. 운영자에게 문의하세요.")}
- await load();S.mustChange=data.role!=="admin"&&!session.user.user_metadata?.pw_changed;S.role=data.role;S.lead=data.role==="admin"?null:data.lead_org||null;S.me=data.trainer_id;S.trainer=data.trainer_id||db.trainers[0]?.id;S.tt=0;view=data.role;S.tab=null;
+ await load();S.mustChange=(data.role!=="admin"||!!session.user.email?.endsWith("@pt.example.com"))&&!session.user.user_metadata?.pw_changed;S.role=data.role;S.lead=data.lead_org||null;S.me=data.trainer_id;S.trainer=data.trainer_id||db.trainers[0]?.id;S.tt=0;view=data.role;S.tab=null;
 }
 // 강사는 핸드폰번호, 운영자는 이메일로 로그인
 const loginEmail=v=>v.includes("@")?v.trim():v.replace(/\D/g,"")+"@pt.example.com";
@@ -353,7 +353,7 @@ function render(){
   <form id=cf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=p1 type=password placeholder="새 비밀번호 (6자 이상)" autocomplete=new-password><input id=p2 type=password placeholder="한 번 더" autocomplete=new-password><button>변경하고 시작</button></form></div>`;
   $("#cf").onsubmit=async e=>{e.preventDefault();if(await changePw($("#p1").value,$("#p2").value)){S.mustChange=false;render()}};return}
  if(S.role!=="admin")view=S.role;
- const menus=view==="trainer"&&S.lead?[...MENUS.trainer,"PT 문의"]:MENUS[view];if(!menus.includes(S.tab))S.tab=menus[0];
+ const menus=view==="trainer"&&S.lead&&S.role!=="admin"?[...MENUS.trainer,"PT 문의"]:MENUS[view];if(!menus.includes(S.tab))S.tab=menus[0];
  const label={guest:"투숙객",trainer:"강사",admin:"운영자",rep:"대표·팀장"}[S.role];
  updateTitle();
  app.innerHTML=`<div class=top><div class=who>${label} 로그인</div><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><div class=right><button class=sec id=pw>비밀번호 변경</button> <button class=sec id=out>로그아웃</button></div></div>
@@ -609,19 +609,20 @@ function inquiryHistory(box){
   if(!box.isConnected)return;
   const error=a.error||b.error;
   if(error){box.innerHTML=`<p>⚠️ 문의 내역을 불러오지 못했습니다. (${esc(error.message)})</p>`;return}
-  const open=[...box.querySelectorAll("details[open]")].map(e=>e.dataset.q),lead=S.lead;
+  const open=[...box.querySelectorAll("details[open]")].map(e=>e.dataset.q),lead=S.role==="admin"?null:S.lead;
+  const can=r=>S.lead==="전체"||r.org===S.lead;
   box.innerHTML=a.data.map(x=>{
    const res=b.data.filter(r=>r.inquiry_id===x.id&&(!lead||r.org===lead));
    if(lead&&!res.length)return "";
    const chips=res.map(r=>`<span class=st>${lead?"":r.org+" "}${r.status}</span>`).join(" ");
-   const body=lead?`<label>처리 상태</label><select class=qs>${STATES.map(v=>`<option ${v===res[0].status?"selected":""}>${v}</option>`).join("")}</select>
-    <label>처리 내용</label><textarea class=qm rows=3 maxlength=1000 placeholder="예) 12/28 10:00 예약 확정">${esc(res[0].memo)}</textarea>
-    <div class=row><button class=qv>저장</button></div>`
-    :res.map(r=>`<p style="white-space:pre-wrap"><b>${esc(r.org)}</b> · ${r.status}${r.updated_at?` <small>(${when(r.updated_at)})</small>`:""}<br>${esc(r.memo||"처리 내용 없음")}</p>`).join("");
+   const body=res.map(r=>can(r)?`<div class=qr data-org="${esc(r.org)}">${lead?"":`<p><b>${esc(r.org)}</b></p>`}<label>처리 상태</label><select class=qs>${STATES.map(v=>`<option ${v===r.status?"selected":""}>${v}</option>`).join("")}</select>
+    <label>처리 내용</label><textarea class=qm rows=3 maxlength=1000 placeholder="예) 12/28 10:00 예약 확정">${esc(r.memo)}</textarea>
+    <div class=row><button class=qv>저장</button></div></div>`
+    :`<p style="white-space:pre-wrap"><b>${esc(r.org)}</b> · ${r.status}${r.updated_at?` <small>(${when(r.updated_at)})</small>`:""}<br>${esc(r.memo||"처리 내용 없음")}</p>`).join("");
    return `<details class=qa data-q=${x.id} ${open.includes(String(x.id))?"open":""}><summary>${chips} <b>${esc(x.subject)}</b><br><small>${when(x.created_at)}${lead?"":" · "+esc(x.recipients)}${x.send_result==="발송 완료"?"":" · ⚠️ "+esc(x.send_result)}</small></summary>
     <p style="white-space:pre-wrap">${esc(x.body)}</p>${body}</details>`}).join("")||`<p>${lead?"받은 문의가 없습니다.":"아직 보낸 문의가 없습니다."}</p>`;
-  if(lead)box.querySelectorAll("details").forEach(e=>e.querySelector(".qv").onclick=async()=>{
-   const{error}=await sb.from("inquiry_responses").update({status:e.querySelector(".qs").value,memo:e.querySelector(".qm").value.trim()}).eq("inquiry_id",+e.dataset.q).eq("org",lead).select().single();
+  box.querySelectorAll(".qr").forEach(e=>e.querySelector(".qv").onclick=async()=>{
+   const{error}=await sb.from("inquiry_responses").update({status:e.querySelector(".qs").value,memo:e.querySelector(".qm").value.trim()}).eq("inquiry_id",+e.closest("details").dataset.q).eq("org",e.dataset.org).select().single();
    if(error)return alert("저장 실패: "+error.message);alert("저장했습니다.");load()})};
  load();return load;
 }
