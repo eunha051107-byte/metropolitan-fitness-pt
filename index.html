@@ -136,6 +136,11 @@ th small{display:block;font-size:10px;letter-spacing:0}
 .cell .mb{font-weight:inherit}
 @media(max-width:800px){.cell{cursor:pointer}.cell span{white-space:nowrap}.cell small,.cell .mb,.cell button{display:none}
  .cell.open span{white-space:normal}.cell.open small,.cell.open .mb{display:block}.cell.open button{display:block}}
+/* 날짜를 누르면(처음엔 오늘) 그 칸을 두 배로 */
+.tt th[data-day]{cursor:pointer}
+.tt th.w,.tt td.w{min-width:240px;width:240px;max-width:none}
+@media(max-width:800px){.tt th.w,.tt td.w{min-width:154px;width:154px;max-width:none}
+ .tt td.w .cell span{white-space:normal}.tt td.w .mb{display:inline}.tt td.w small{display:block}.tt td.w .cell button{display:block}}
 </style>
 </head>
 <body>
@@ -352,20 +357,22 @@ function timetable(p){
  if(S.tt)S.trainer=S.tt;
  const one=S.tt;
  const days=weekDays();const now=new Date();
+ const wide=S.wide??fmt(now); // 넓게 볼 날짜 (처음엔 오늘)
  const bs=db.bookings.filter(b=>active(b)&&b.status!=="완료"||b.status==="완료");
  p.innerHTML+=`<div class=row>${!one?["전체",...SPORTS].map(s=>`<span class="chip ${S.sport==s?"on":""}" data-f=${s}>${s}</span>`).join("")+"<span style='flex:1'></span>":""}
  <button class=sec id=pv>이전 주</button><button class=sec id=td>오늘</button><button class=sec id=nx>다음 주</button></div>
  <div class=row><label style="margin:0">강사</label><select id=tr style="width:auto"><option value=0>전체 강사</option>${db.trainers.map(t=>`<option value=${t.id} ${t.id==one?"selected":""}>${esc(tfull(t))}</option>`).join("")}</select></div>
- <div class=scroll><table class=tt><tr><th></th>${days.map(dayHead).join("")}</tr>
+ <div class=scroll><table class=tt><tr><th></th>${days.map(d=>dayHead(d).replace('<th class="',`<th data-day=${fmt(d)} class="${fmt(d)===wide?"w ":""}`)).join("")}</tr>
  ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr class="${S.week===0&&h===now.getHours()?"nowrow":""}" style="--now:${now.getMinutes()/.6}%"><td class=h>${pad(h)}:00</td>${days.map(d=>{const ds=fmt(d);
   const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one:S.sport==="전체"||b.sport===S.sport)).sort((a,b)=>(a.min||0)-(b.min||0));
   const cur=ds==fmt(now)&&h==now.getHours();
-  return `<td class="${cur?"now":""}">${list.map(b=>{
+  return `<td class="${cur?"now":""}${ds===wide?" w":""}">${list.map(b=>{
    return `<div class="cell${S.open==b.id?" open":""}" data-o=${b.id} style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} <b class=mb>${esc(b.name)}</b></span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
    ${!isPast(ds,h)&&(!one||canEdit(one))?`<button class=add data-a="${ds}|${h}">＋</button>`:""}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
  // 모바일: 칸을 누르면 회원이름·골프 시간·× 펼치기
 p.querySelectorAll("[data-o]").forEach(c=>c.onclick=e=>{if(e.target.closest("button"))return;S.open=c.classList.toggle("open")?+c.dataset.o:null;
  p.querySelectorAll("[data-o]").forEach(x=>x!==c&&x.classList.remove("open"))});
+p.querySelectorAll("[data-day]").forEach(e=>e.onclick=()=>{S.wide=e.dataset.day===wide?"":e.dataset.day;render()});
 p.querySelectorAll("[data-f]").forEach(e=>e.onclick=()=>{S.sport=e.dataset.f;render()});
  $("#pv").onclick=()=>{S.week--;render()};$("#nx").onclick=()=>{S.week++;render()};$("#td").onclick=()=>{S.week=0;render()};
  $("#tr").onchange=e=>{S.tt=+e.target.value;render()};
