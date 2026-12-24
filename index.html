@@ -499,7 +499,7 @@ function inquiryPage(p){
  sb.from("org_contacts").select("*").order("org").order("name").then(({data,error})=>{
   if(!box.isConnected)return;
   if(error){box.innerHTML=`<p>⚠️ 대표 목록을 불러오지 못했습니다. (${esc(error.message)})</p>`;return}
-  box.innerHTML=`<label>받는 대표</label>${data.map(c=>`<div class=due><label class=pick><input type=checkbox ${c.org==="전체"?"checked disabled":`data-id=${c.id} ${d.ids.includes(c.id)?"checked":""}`}> <b>${c.org==="전체"?"모든 업체 (항상 받음)":esc(c.org)}</b> ${esc(c.name)}<br><small>${esc(c.email)}</small></label><button data-del=${c.id}>삭제</button></div>`).join("")||"<p>아래에서 대표를 먼저 등록해 주세요.</p>"}
+  box.innerHTML=`<label>업체 선택</label><div class=row>${ORGS.map(o=>`<span class="chip" data-org=${o}>${o}</span>`).join("")}</div><label>받는 대표</label>${data.map(c=>`<div class=due><label class=pick><input type=checkbox ${c.org==="전체"?"checked disabled":`data-id=${c.id} ${d.ids.includes(c.id)?"checked":""}`}> <b>${c.org==="전체"?"모든 업체 (항상 받음)":esc(c.org)}</b> ${esc(c.name)}<br><small>${esc(c.email)}</small></label><button data-del=${c.id}>삭제</button></div>`).join("")||"<p>아래에서 대표를 먼저 등록해 주세요.</p>"}
   <label>제목</label><input id=is maxlength=100 value="${esc(d.subject).replace(/"/g,"&quot;")}">
   <label>문의 내용</label><textarea id=ib rows=8 maxlength=3000 placeholder="희망 날짜, 시간, 종목, 인원 등을 적어주세요.">${esc(d.text)}</textarea>
   <div class=row><button id=send>메일 보내기</button></div><p id=ir></p>
@@ -509,7 +509,15 @@ function inquiryPage(p){
   <div class=row><button id=ca>등록</button></div></details>`;
   const q=s=>box.querySelector(s);
   const picked=()=>data.filter(c=>c.org==="전체"||d.ids.includes(c.id)); // "전체"는 모든 문의를 함께 받는다
-  box.querySelectorAll("[data-id]").forEach(e=>e.onchange=()=>{d.ids=[...box.querySelectorAll("[data-id]:checked")].map(x=>+x.dataset.id)});
+  // 업체를 누르면 그 업체에 등록된 대표가 모두 선택된다 (다시 누르면 해제)
+  const orgIds=o=>data.filter(c=>c.org===o).map(c=>c.id);
+  const paint=()=>{box.querySelectorAll("[data-org]").forEach(e=>{const ids=orgIds(e.dataset.org);e.classList.toggle("on",ids.length>0&&ids.every(i=>d.ids.includes(i)))});
+   box.querySelectorAll("[data-id]").forEach(x=>x.checked=d.ids.includes(+x.dataset.id))};
+  box.querySelectorAll("[data-org]").forEach(e=>e.onclick=()=>{const o=e.dataset.org,ids=orgIds(o);
+   if(!ids.length){q("details").open=true;q("#co").value=o;q("#cn").focus();return alert(o+" 대표 메일이 아직 없습니다. 아래 [대표 등록]에서 한 번만 등록해 주세요.")}
+   const on=e.classList.contains("on");d.ids=on?d.ids.filter(i=>!ids.includes(i)):[...new Set([...d.ids,...ids])];paint()});
+  box.querySelectorAll("[data-id]").forEach(e=>e.onchange=()=>{d.ids=[...box.querySelectorAll("[data-id]:checked")].map(x=>+x.dataset.id);paint()});
+  paint();
   q("#is").oninput=e=>d.subject=e.target.value;q("#ib").oninput=e=>d.text=e.target.value;
   box.querySelectorAll("[data-del]").forEach(e=>e.onclick=()=>{const c=data.find(x=>x.id==e.dataset.del);
    confirmBox(`${esc(c.org)} ${esc(c.name)} 대표를 목록에서 삭제할까요?`,async()=>{const{error}=await sb.from("org_contacts").delete().eq("id",c.id);
@@ -525,7 +533,7 @@ function inquiryPage(p){
     const btn=q("#send"),out=q("#ir");btn.disabled=true;out.textContent="보내는 중…";
     try{const r=await fetch("/api/mail",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+((await sb.auth.getSession()).data.session?.access_token||"")},body:JSON.stringify({type:"inquiry",ids:to.map(c=>c.id),subject:d.subject,text:d.text})});
      const j=await r.json();
-     if(j.ok){out.textContent=`✅ ${j.sent}명에게 보냈습니다.`;d.ids=[];d.text="";q("#ib").value="";box.querySelectorAll("[data-id]").forEach(x=>x.checked=false)}
+     if(j.ok){out.textContent=`✅ ${j.sent}명에게 보냈습니다.`;d.ids=[];d.text="";q("#ib").value="";paint()}
      else out.textContent="⚠️ 발송 실패: "+(j.reason||"알 수 없는 오류")}
     catch(e){out.textContent="⚠️ 발송 결과를 확인하지 못했습니다. 다시 보내기 전에 받은 분께 확인해 주세요."}
     btn.disabled=false})};
