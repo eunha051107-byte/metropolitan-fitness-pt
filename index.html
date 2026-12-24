@@ -140,6 +140,7 @@ textarea{width:100%;box-sizing:border-box;border:0;border-radius:20px;padding:16
 @media(max-width:800px){
  .row.sports{display:grid;grid-template-columns:repeat(5,auto);gap:5px}.row.sports .chip{padding:10px 0;text-align:center;white-space:nowrap;font-size:13px}
  .row.weeknav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.row.weeknav button{width:100%;margin:0;padding-left:0;padding-right:0;white-space:nowrap}}
+.info{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin:16px 0;text-align:left}.info dt{opacity:.6}.info dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .cell .mb{font-weight:inherit}
 .cell .memo{display:block;font-style:normal;font-size:.9em;opacity:.75;white-space:normal}
 @media(max-width:800px){.cell{cursor:pointer}.cell span{white-space:nowrap}.cell small,.cell .mb,.cell button{display:none}
@@ -284,6 +285,15 @@ async function mail(type,b={}){
 }
 function modal(html){const m=document.createElement("div");m.className="modal";m.innerHTML=`<div>${html}</div>`;
  m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m);return m}
+function showBooking(id){
+ const b=db.bookings.find(x=>x.id==id);if(!b)return;
+ const t=db.trainers.find(t=>t.id==b.trainerId);
+ const rows=[["일시",`${b.date} ${bspan(b)}`],["종목",b.sport||t?.sport||""],["강사",`${t?.org?t.org+" · ":""}${tname(b.trainerId)}`],["이름",b.name],["구분",b.kind||"회원"],["메모",b.memo||"-"],["상태",b.status]];
+ if(b.kind==="투숙객")rows.push(["결제",b.paid?"결제 완료":"미결제"]);
+ const m=modal(`<h2>예약 내용</h2><dl class=info>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl><div class=row><button id=no>닫기</button>${canEdit(b.trainerId)?`<button class=sec id=cancel>예약 취소</button>`:""}</div>`);
+ m.querySelector("#no").onclick=()=>m.remove();
+ const c=m.querySelector("#cancel");if(c)c.onclick=()=>{m.remove();confirmBox("이 예약을 취소할까요?",()=>{const x=db.bookings.find(x=>x.id==id);if(x){x.status="취소";save();render()}})};
+}
 function confirmBox(text,fn){const m=modal(`<p>${text}</p><div class=row><button id=y>확인</button><button class=sec id=n>닫기</button></div>`);
  m.querySelector("#y").onclick=()=>{m.remove();fn()};m.querySelector("#n").onclick=()=>m.remove()}
 
@@ -313,6 +323,8 @@ function render(){
   </div><div class=main>
   ${S.role==="admin"?`<div class=tabs>${[["guest","투숙객"],["trainer","강사"],["admin","운영자"]].map(v=>`<a class="${view==v[0]?"on":""}" data-v=${v[0]}>${v[1]}${v[0]==="admin"&&view!=="admin"&&nc?`<i class=dot>${nc}</i>`:""}</a>`).join("")}</div>`:""}
   <div id=page class=panel></div></div></div>`;
+ const logo=app.querySelector(".top .logo");
+ if(S.role!=="guest"){logo.style.cursor="pointer";logo.onclick=()=>{view=S.role;S.tab="주간 시간표";render();scrollTo(0,0)}}
  app.querySelectorAll("[data-m]").forEach(a=>a.onclick=()=>{S.tab=a.dataset.m;render()});
  app.querySelectorAll("[data-v]").forEach(a=>a.onclick=()=>{view=a.dataset.v;S.tab=null;render()});
  $("#pw").onclick=()=>{const m=modal(`<h2>비밀번호 변경</h2><label>새 비밀번호 (6자 이상)</label><input id=p1 type=password autocomplete=new-password><label>한 번 더</label><input id=p2 type=password autocomplete=new-password><div class=row><button id=ok>변경</button><button class=sec id=no>닫기</button></div>`);
@@ -380,11 +392,10 @@ function timetable(p){
   const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one:S.sport==="전체"||b.sport===S.sport)).sort((a,b)=>(a.min||0)-(b.min||0));
   const cur=ds==fmt(now)&&h==now.getHours();
   return `<td class="${cur?"now":""}${ds===wide?" w":""}">${list.map(b=>{
-   return `<div class="cell${S.open==b.id?" open":""}${b.kind==="투숙객"&&!b.paid?" due-cell":""}" data-o=${b.id} style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} <b class=mb>${esc(b.name)}${b.memo?`<em class=memo>${esc(b.memo)}</em>`:""}</b></span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
+   return `<div class="cell${b.kind==="투숙객"&&!b.paid?" due-cell":""}" data-o=${b.id} style="background:${SPORT_BG[db.trainers.find(t=>t.id==b.trainerId)?.sport||b.sport]||""}" title="${esc(b.name)} / ${esc(tname(b.trainerId))} / ${b.status}"><span>${isGolf(b.trainerId)?`<small>${bspan(b)}</small>`:""}${b.status==="확인대기"?"⏳":""}<i class=sp>${shortSport(b)}</i> ${esc(tname(b.trainerId))} <b class=mb>${esc(b.name)}${b.memo?`<em class=memo>${esc(b.memo)}</em>`:""}</b></span>${canEdit(b.trainerId)?`<button data-x=${b.id}>×</button>`:""}</div>`}).join("")}
    ${!isPast(ds,h)&&(!one||canEdit(one))?`<button class=add data-a="${ds}|${h}">＋</button>`:""}</td>`}).join("")}</tr>`}).join("")}</table></div>`;
- // 모바일: 칸을 누르면 회원이름·골프 시간·× 펼치기
-p.querySelectorAll("[data-o]").forEach(c=>c.onclick=e=>{if(e.target.closest("button"))return;S.open=c.classList.toggle("open")?+c.dataset.o:null;
- p.querySelectorAll("[data-o]").forEach(x=>x!==c&&x.classList.remove("open"))});
+// 예약 칸을 누르면 예약 내용 보기
+p.querySelectorAll("[data-o]").forEach(c=>c.onclick=e=>{if(!e.target.closest("button"))showBooking(+c.dataset.o)});
 p.querySelectorAll("[data-day]").forEach(e=>e.onclick=()=>{S.wide=e.dataset.day===wide?"":e.dataset.day;render()});
 p.querySelectorAll("[data-f]").forEach(e=>e.onclick=()=>{S.sport=e.dataset.f;render()});
  $("#pv").onclick=()=>{S.week--;render()};$("#nx").onclick=()=>{S.week++;render()};$("#td").onclick=()=>{S.week=0;render()};
