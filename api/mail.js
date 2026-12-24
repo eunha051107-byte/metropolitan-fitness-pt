@@ -53,6 +53,45 @@ function build(type, b, admin) {
   return null;
 }
 
+// 업체 대표 문의: 받는 주소는 화면에서 받지 않고 DB(org_contacts)에 등록된 것만 쓴다
+async function inquiry(req, res, c, body) {
+  const fail = reason => res.status(200).json({ ok: false, reason });
+  const ids = Array.isArray(body.ids) ? [...new Set(body.ids)].filter(Number.isSafeInteger) : [];
+  const subject = clean(body.subject, 100).trim();
+  const text = String(body.text ?? "").slice(0, 3000).trim();
+  if (ids.length > 10 || !subject || !text) return fail("받는 사람, 제목, 내용을 확인해 주세요");
+  try {
+    const headers = { apikey: SB_KEY, Authorization: req.headers.authorization };
+    // org가 "전체"인 연락처는 어느 업체에 보내든 함께 받는다
+    const all = `org.eq.${encodeURIComponent("전체")}`;
+    const filter = ids.length ? `or=(id.in.(${ids.join(",")}),${all})` : `org=eq.${encodeURIComponent("전체")}`;
+    const r = await fetch(`${SB_URL}/rest/v1/org_contacts?select=id,org,name,email&${filter}`, { headers });
+    const list = r.ok ? await r.json() : [];
+    if (!list.length || ids.some(id => !list.some(x => x.id === id)) || list.some(x => !EMAIL_RE.test(x.email))) return fail("대표 정보를 확인할 수 없습니다");
+    const targets = list.filter(x => x.org !== "전체").map(x => `${x.org} ${x.name}`).join(", ") || "없음";
+    // 답장은 문의를 작성한 운영자에게 가도록
+    const u = await fetch(`${SB_URL}/auth/v1/user`, { headers });
+    const me = u.ok ? (await u.json()).email : "";
+    const replyTo = EMAIL_RE.test(me || "") && !me.endsWith("@pt.example.com") ? me : c.admin;
+    const t = nodemailer.createTransport({ host: c.host, port: c.port, secure: c.port === 465, auth: { user: c.user, pass: c.pass } });
+    // 서로의 주소가 보이지 않게 한 명씩 보낸다
+    const failed = [];
+    for (const x of list) {
+      try {
+        await t.sendMail({ from: `"Metropolitan Fitness Club" <${c.from}>`, to: x.email, replyTo, subject, text: `${x.org === "전체" ? `[사본] 받는 대표: ${targets}` : `${x.org} ${x.name} 대표님께`}\n\n${text}\n\nMetropolitan Fitness Club` });
+      } catch (e) {
+        console.error("inquiry mail failed:", e.message);
+        failed.push(`${x.org} ${x.name}`);
+      }
+    }
+    if (failed.length) return fail(`${list.length - failed.length}명 발송, 실패: ${failed.join(", ")}`);
+    res.status(200).json({ ok: true, sent: list.length });
+  } catch (e) {
+    console.error("inquiry failed:", e.message);
+    fail("서버 오류가 발생했습니다");
+  }
+}
+
 module.exports = async (req, res) => {
   if (!(await isAdmin(req).catch(() => false))) return res.status(401).json({ ok: false, reason: "운영자 로그인이 필요합니다" });
   const c = config();
@@ -65,6 +104,7 @@ module.exports = async (req, res) => {
   if (!ready) return res.status(200).json({ ok: false, reason: "서버 메일 설정(SMTP_USER, SMTP_PASSWORD) 없음" });
 
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  if (body.type === "inquiry") return inquiry(req, res, c, body);
   const msg = build(body.type, body.booking || {}, c.admin);
   if (!msg) return res.status(400).json({ ok: false, reason: "알 수 없는 메일 종류" });
   if (!EMAIL_RE.test(msg.to || "")) return res.status(200).json({ ok: false, reason: "수신 이메일 주소 오류" });

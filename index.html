@@ -135,6 +135,8 @@ th small{display:block;font-size:10px;letter-spacing:0}
 .cell .sp{display:inline-flex;align-items:center;justify-content:center;width:1.6em;height:1.6em;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #111;color:#111;font-style:normal;font-weight:600;font-size:.9em;vertical-align:middle;overflow:visible}
 .due{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;background:#fff;border-radius:20px;padding:16px 20px;margin-bottom:10px;line-height:1.6}
 .cell.due-cell{box-shadow:inset 0 0 0 2px var(--red)}
+textarea{width:100%;box-sizing:border-box;border:0;border-radius:20px;padding:16px 20px;font:inherit;background:#fff;resize:vertical}
+.pick{text-transform:none;letter-spacing:0;color:inherit;font-size:inherit;margin:0;flex:1;min-width:0;overflow-wrap:anywhere}.pick input{width:auto;margin-right:6px}
 .cell .mb{font-weight:inherit}
 .cell .memo{display:block;font-style:normal;font-size:.9em;opacity:.75;white-space:normal}
 @media(max-width:800px){.cell{cursor:pointer}.cell span{white-space:nowrap}.cell small,.cell .mb,.cell button{display:none}
@@ -283,7 +285,7 @@ function confirmBox(text,fn){const m=modal(`<p>${text}</p><div class=row><button
  m.querySelector("#y").onclick=()=>{m.remove();fn()};m.querySelector("#n").onclick=()=>m.remove()}
 
 const MENUS={guest:["PT 예약","내 예약 조회","강사 소개"],trainer:["주간 시간표","예약 관리","결제 대기"],
- admin:["주간 시간표","예약 확인","결제 대기","대시보드","전체 예약","강사 관리","운영 설정"]};
+ admin:["주간 시간표","예약 확인","결제 대기","대시보드","전체 예약","업체 문의","강사 관리","운영 설정"]};
 let view="guest";
 function render(){
  const app=$("#app");
@@ -464,11 +466,70 @@ function dashboard(p){
  p.innerHTML+=`<div class=cards>${[["전체 예약",B.filter(active).length],["오늘 예약",B.filter(b=>b.date==t&&active(b)).length],["취소",B.length-B.filter(active).length],["강사 수",db.trainers.length]].map(c=>`<div class=card>${c[0]}<b>${c[1]}</b></div>`).join("")}</div>
  <h2>강사별 예약 수</h2><table>${per.map(x=>`<tr><td style="width:100px">${esc(x[0])}</td><td><span class=bar style="width:${x[1]/mx*80}%"></span> ${x[1]}</td></tr>`).join("")}</table>`;
 }
+// 지난 예약 조회 + 엑셀(CSV) 다운로드
 function allBookings(p){
  const st=["전체","확인대기","예약","완료","취소"];
- p.innerHTML+=`<div class=row>${st.map(s=>`<span class="chip ${S.bf==s?"on":""}" data-s=${s}>${s}</span>`).join("")}</div>`+
- bookingTable(sortB(db.bookings.filter(b=>S.bf=="전체"||b.status==S.bf)),()=>"");
+ const today=fmt(new Date());S.from??=today.slice(0,8)+"01";S.to??=today;
+ const list=sortB(db.bookings.filter(b=>(S.bf=="전체"||b.status==S.bf)&&(!S.from||b.date>=S.from)&&(!S.to||b.date<=S.to)));
+ p.innerHTML+=`<div class=row><label style="margin:0">기간</label><input type=date id=from value="${S.from}" style="width:auto"><span>~</span><input type=date id=to value="${S.to}" style="width:auto"></div>
+ <div class=row>${st.map(s=>`<span class="chip ${S.bf==s?"on":""}" data-s=${s}>${s}</span>`).join("")}</div>
+ <div class=row><button id=xl>엑셀 다운로드 (${list.length}건)</button></div>`+
+ bookingTable(list,()=>"");
  p.querySelectorAll("[data-s]").forEach(e=>e.onclick=()=>{S.bf=e.dataset.s;render()});
+ $("#from").onchange=e=>{S.from=e.target.value;render()};$("#to").onchange=e=>{S.to=e.target.value;render()};
+ $("#xl").onclick=()=>downloadCsv(list);
+}
+function downloadCsv(list){
+ if(!list.length)return alert("선택한 기간에 예약이 없습니다.");
+ // =,+,-,@ 로 시작하는 값은 엑셀이 수식으로 실행하지 않도록 앞에 ' 를 붙인다
+ const cell=v=>{v=String(v??"");if(/^[=+\-@\t\r]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`};
+ const rows=[["날짜","시간","종목","소속","강사","구분","이름","메모","상태","결제"],...list.map(b=>{const t=db.trainers.find(t=>t.id==b.trainerId);
+  return [b.date,bspan(b),b.sport||t?.sport||"",t?.org||"",tname(b.trainerId),b.kind,b.name,b.memo,b.status,b.kind!=="투숙객"||b.status==="취소"?"":b.paid?"결제완료":"미결제"]})];
+ const a=document.createElement("a");
+ // 맨 앞 BOM: 엑셀에서 한글이 깨지지 않게
+ a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+ a.download=`PT예약_${S.from||"처음"}_${S.to||"끝"}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+// 업체 대표에게 예약 문의 메일
+const ORGS=["드림런","템포디올","블랙피쉬"];
+function inquiryPage(p){
+ const d=S.draft??={ids:[],subject:"[PT 예약 문의]",text:""};
+ p.innerHTML+=`<div id=iq><p>불러오는 중…</p></div>`;
+ const box=p.querySelector("#iq");
+ sb.from("org_contacts").select("*").order("org").order("name").then(({data,error})=>{
+  if(!box.isConnected)return;
+  if(error){box.innerHTML=`<p>⚠️ 대표 목록을 불러오지 못했습니다. (${esc(error.message)})</p>`;return}
+  box.innerHTML=`<label>받는 대표</label>${data.map(c=>`<div class=due><label class=pick><input type=checkbox ${c.org==="전체"?"checked disabled":`data-id=${c.id} ${d.ids.includes(c.id)?"checked":""}`}> <b>${c.org==="전체"?"모든 업체 (항상 받음)":esc(c.org)}</b> ${esc(c.name)}<br><small>${esc(c.email)}</small></label><button data-del=${c.id}>삭제</button></div>`).join("")||"<p>아래에서 대표를 먼저 등록해 주세요.</p>"}
+  <label>제목</label><input id=is maxlength=100 value="${esc(d.subject).replace(/"/g,"&quot;")}">
+  <label>문의 내용</label><textarea id=ib rows=8 maxlength=3000 placeholder="희망 날짜, 시간, 종목, 인원 등을 적어주세요.">${esc(d.text)}</textarea>
+  <div class=row><button id=send>메일 보내기</button></div><p id=ir></p>
+  <details ${data.length?"":"open"}><summary>대표 등록</summary>
+  <label>업체</label><select id=co>${ORGS.map(o=>`<option>${o}</option>`).join("")}<option value="전체">전체 (모든 업체 메일 함께 받기)</option></select>
+  <label>대표 이름</label><input id=cn maxlength=30><label>메일 주소</label><input id=ce type=email maxlength=100>
+  <div class=row><button id=ca>등록</button></div></details>`;
+  const q=s=>box.querySelector(s);
+  const picked=()=>data.filter(c=>c.org==="전체"||d.ids.includes(c.id)); // "전체"는 모든 문의를 함께 받는다
+  box.querySelectorAll("[data-id]").forEach(e=>e.onchange=()=>{d.ids=[...box.querySelectorAll("[data-id]:checked")].map(x=>+x.dataset.id)});
+  q("#is").oninput=e=>d.subject=e.target.value;q("#ib").oninput=e=>d.text=e.target.value;
+  box.querySelectorAll("[data-del]").forEach(e=>e.onclick=()=>{const c=data.find(x=>x.id==e.dataset.del);
+   confirmBox(`${esc(c.org)} ${esc(c.name)} 대표를 목록에서 삭제할까요?`,async()=>{const{error}=await sb.from("org_contacts").delete().eq("id",c.id);
+    if(error)return alert("삭제 실패: "+error.message);d.ids=d.ids.filter(i=>i!==c.id);render()})});
+  q("#ca").onclick=async()=>{const name=q("#cn").value.trim(),email=q("#ce").value.trim();
+   if(!name||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return alert("이름과 메일 주소를 확인해 주세요.");
+   const{error}=await sb.from("org_contacts").insert({org:q("#co").value,name,email});
+   if(error)return alert("등록 실패: "+error.message);render()};
+  q("#send").onclick=()=>{const to=picked();
+   if(!to.length)return alert("받는 대표를 선택해 주세요.");
+   if(!d.subject.trim()||!d.text.trim())return alert("제목과 문의 내용을 입력해 주세요.");
+   confirmBox(`${to.map(c=>esc(c.org+" "+c.name)).join(", ")} 님에게 메일을 보낼까요?`,async()=>{
+    const btn=q("#send"),out=q("#ir");btn.disabled=true;out.textContent="보내는 중…";
+    try{const r=await fetch("/api/mail",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+((await sb.auth.getSession()).data.session?.access_token||"")},body:JSON.stringify({type:"inquiry",ids:to.map(c=>c.id),subject:d.subject,text:d.text})});
+     const j=await r.json();
+     if(j.ok){out.textContent=`✅ ${j.sent}명에게 보냈습니다.`;d.ids=[];d.text="";q("#ib").value="";box.querySelectorAll("[data-id]").forEach(x=>x.checked=false)}
+     else out.textContent="⚠️ 발송 실패: "+(j.reason||"알 수 없는 오류")}
+    catch(e){out.textContent="⚠️ 발송 결과를 확인하지 못했습니다. 다시 보내기 전에 받은 분께 확인해 주세요."}
+    btn.disabled=false})};
+ });
 }
 function trainerAdmin(p){
  p.innerHTML+=`<div class=row><input id=o placeholder="소속" style="width:140px"><input id=n placeholder="이름" style="width:140px"><select id=s style="width:auto">${SPORTS.map(s=>`<option>${s}</option>`).join("")}</select>
@@ -499,7 +560,7 @@ function settings(p){
 const PAGES={
  guest:{"PT 예약":guestBook,"내 예약 조회":guestLookup,"강사 소개":trainerList},
  trainer:{"주간 시간표":timetable,"예약 관리":trainerManage,"결제 대기":payPage},
- admin:{"주간 시간표":timetable,"예약 확인":confirmPage,"결제 대기":payPage,"대시보드":dashboard,"전체 예약":allBookings,"강사 관리":trainerAdmin,"운영 설정":settings}
+ admin:{"주간 시간표":timetable,"예약 확인":confirmPage,"결제 대기":payPage,"대시보드":dashboard,"전체 예약":allBookings,"업체 문의":inquiryPage,"강사 관리":trainerAdmin,"운영 설정":settings}
 };
 document.addEventListener("mousedown",()=>mouseDown=true,true);document.addEventListener("mouseup",()=>mouseDown=false,true);
 render();
