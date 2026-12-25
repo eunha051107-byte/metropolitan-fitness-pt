@@ -505,23 +505,24 @@ function onoff(p){
  const days=weekDays();let painting=null,tapped=null;
  const mine=S.trainer==S.me;
  const label=(k,off)=>off?(mine&&db.notes?.[k]?`<span>${esc(db.notes[k])}</span>`:"OFF"):"ON";
- p.insertAdjacentHTML("beforeend",`<h2>${esc(tname(S.trainer))} 강사 근무 ON/OFF 스케줄</h2><p>클릭 또는 드래그로 전환합니다. OFF 시간은 투숙객이 예약할 수 없습니다.${mine?" <b>OFF 칸을 누르면 개인 일정을 적을 수 있습니다.</b>":""}</p>
- <div class=row><button class=sec id=allon>이 주 전체 ON</button><button class=sec id=alloff>이 주 전체 OFF</button></div>
+ p.insertAdjacentHTML("beforeend",`<h2>${esc(tname(S.trainer))} 강사 근무 ON/OFF 스케줄</h2><p>클릭 또는 드래그로 전환합니다. OFF 시간은 투숙객이 예약할 수 없습니다.${mine?" <b>OFF 칸을 누르면 개인 일정을 적을 수 있습니다.</b>":" <b>OFF 해제는 해당 강사 본인만 할 수 있습니다.</b>"}</p>
+ <div class=row>${mine?"<button class=sec id=allon>이 주 전체 ON</button>":""}<button class=sec id=alloff>이 주 전체 OFF</button></div>
  <div class=scroll><table class=grid><tr><th></th>${days.map(dayHead).join("")}</tr>
  ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr><th>${pad(h)}</th>${days.map(d=>{const ds=fmt(d),k=`${S.trainer}|${ds}|${h}`;
   const bk=taken(S.trainer,ds,h);const off=db.blocks.includes(k);
-  return `<td class="cell2 ${bk?"bk-c":off?"off-c":"on-c"}" data-k="${k}" ${bk?"data-b=1":""}>${bk?"예약":label(k,off)}</td>`}).join("")}</tr>`}).join("")}</table></div>`);
+  return `<td class="cell2 ${bk?"bk-c":off?"off-c":"on-c"}" ${off&&!mine?`style="cursor:default"`:""} data-k="${k}" ${bk?"data-b=1":""}>${bk?"예약":label(k,off)}</td>`}).join("")}</tr>`}).join("")}</table></div>`);
  const set=(td,off)=>{if(td.dataset.b)return;const k=td.dataset.k;const has=db.blocks.includes(k);
+  if(!off&&!mine&&has)return;
   if(off&&!has)db.blocks.push(k);if(!off&&has)db.blocks=db.blocks.filter(x=>x!==k);
   td.className="cell2 "+(off?"off-c":"on-c");td.innerHTML=label(k,off)};
  p.querySelectorAll("[data-k]").forEach(td=>{
-  td.onmousedown=e=>{e.preventDefault();if(td.dataset.b)return;const off=db.blocks.includes(td.dataset.k);painting=!off;
+  td.onmousedown=e=>{e.preventDefault();if(td.dataset.b)return;const off=db.blocks.includes(td.dataset.k);if(off&&!mine)return;painting=!off;
    // 본인 OFF 칸: 누르기만 하면 일정 입력, 끌면 ON으로 칠하기
    if(mine&&off)tapped=td;else set(td,painting)};
   td.onmouseover=()=>{if(painting===null||td===tapped)return;if(tapped){set(tapped,painting);tapped=null}set(td,painting)}});
  document.onmouseup=()=>{if(painting===null)return;painting=null;if(tapped){const k=tapped.dataset.k;tapped=null;noteBox(k)}else save()};
  const all=off=>{p.querySelectorAll("[data-k]").forEach(td=>{if(!isPast(td.dataset.k.split("|")[1],+td.dataset.k.split("|")[2]))set(td,off)});save()};
- $("#allon").onclick=()=>all(false);$("#alloff").onclick=()=>all(true);
+ if(mine)$("#allon").onclick=()=>all(false);$("#alloff").onclick=()=>all(true);
 }
 function payPage(p){
  p.innerHTML+=`<p>투숙객 예약은 예약 시간이 되면 여기에 올라옵니다. 결제를 받으면 [결제 완료]를 누르세요.</p>`+
