@@ -365,7 +365,8 @@ function render(){
  if(S.mustChange){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><h2 style="color:inherit">새 비밀번호를 정해 주세요</h2><p>처음 로그인하셨습니다. 임시 비밀번호를 바꿔야 이용할 수 있습니다.</p>
   <form id=cf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=p1 type=password placeholder="새 비밀번호 (6자 이상)" autocomplete=new-password><input id=p2 type=password placeholder="한 번 더" autocomplete=new-password><button>변경하고 시작</button></form></div>`;
   $("#cf").onsubmit=async e=>{e.preventDefault();if(await changePw($("#p1").value,$("#p2").value)){S.mustChange=false;render()}};return}
- if(S.role!=="admin")view=S.role;
+ // 투숙객·강사 화면 전환은 지정 계정만. 다른 운영자는 운영자 화면만
+ if(S.role!=="admin"||!S.owner)view=S.role;
  const base=view==="trainer"&&S.lead&&S.role!=="admin"?[...MENUS.trainer,"PT 문의"]:MENUS[view];
  // 꺼 둔 메뉴는 숨긴다 (지정 계정은 흐리게 보이고 계속 쓸 수 있음)
  const off=m=>view!=="guest"&&!!S.hidden?.includes(m),menus=base.filter(m=>S.owner||!off(m));if(!menus.includes(S.tab))S.tab=menus[0];
@@ -375,7 +376,7 @@ function render(){
   <div class=layout><div class=side>
   ${menus.map(m=>`<a class="${m==S.tab?"on":""}" data-m="${m}"${off(m)?` style="opacity:.4"`:""}>${m}${dueDot(m)}</a>`).join("")}
   </div><div class=main>
-  ${S.role==="admin"?`<div class=tabs>${[["guest","투숙객"],["trainer","강사"],["admin","운영자"]].map(v=>`<a class="${view==v[0]?"on":""}" data-v=${v[0]}>${v[1]}</a>`).join("")}</div>`:""}
+  ${S.role==="admin"&&S.owner?`<div class=tabs>${[["guest","투숙객"],["trainer","강사"],["admin","운영자"]].map(v=>`<a class="${view==v[0]?"on":""}" data-v=${v[0]}>${v[1]}</a>`).join("")}</div>`:""}
   <div id=page class=panel></div></div></div>`;
  const logo=app.querySelector(".top .logo");
  if(S.role!=="guest"){logo.style.cursor="pointer";logo.onclick=()=>{view=S.role;S.tab="주간 시간표";render();scrollTo(0,0)}}
