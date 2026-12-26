@@ -349,7 +349,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 
 const SB_URL="https://yauslabubeiidbgokwrl.supabase.co",SB_KEY="sb_publishable_pOXVaGNzixM8lXEfk8z4-g_iHUTmhMV";
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
-let db={trainers:[],bookings:[],blocks:[],emails:[]},snap={},queue=Promise.resolve(),pending=0,mouseDown=false;
+let db={trainers:[],bookings:[],blocks:[],emails:[]},snap={},queue=Promise.resolve(),pending=0,edits=0,mouseDown=false;
 const newId=()=>Date.now()*1000+Math.floor(Math.random()*1000);
 // db를 테이블 행 단위로 펼친다 (순서 = 저장 순서)
 function rows(){
@@ -374,22 +374,26 @@ function save(){
   // 연락처 행은 부모가 삭제될 때 DB에서 함께 삭제된다
   if(table==="trainers"||table==="blocks")for(const k in a)if(!b[k])ops.push(()=>match(sb.from(table).delete(),table,a[k]));
  }
- snap=now;if(!ops.length)return;pending++;
+ snap=now;if(!ops.length)return;pending++;edits++;
  queue=queue.then(async()=>{for(const op of ops)ok(await op())})
   .catch(async e=>{pending=1;alert(String(e.message).includes("bookings_pilates_room")?ROOM_MSG:e.code==="23505"?"이미 예약된 시간입니다.":"저장하지 못했습니다: "+e.message);await load();render()})
   .finally(()=>{pending--});
 }
-async function all(table){
- const out=[];for(let i=0;;i+=1000){const{data}=ok(await KEY[table].reduce((q,k)=>q.order(k),sb.from(table).select("*")).range(i,i+999));out.push(...data);if(data.length<1000)return out}
+async function all(table,from){
+ const out=[];for(let i=0;;i+=1000){const{data}=ok(await KEY[table].reduce((q,k)=>q.order(k),from?sb.from(table).select("*").gte("date",from):sb.from(table).select("*")).range(i,i+999));out.push(...data);if(data.length<1000)return out}
 }
-async function load(){
- const[t,tc,b,bc,bl]=await Promise.all(Object.keys(KEY).map(all));
+// from을 주면 예약과 OFF는 그 날짜부터만 새로 받고 이전 것은 갖고 있던 것을 쓴다.
+// still이 false면(받는 동안 화면에서 무언가 바꿨으면) 받은 것을 버린다
+async function load(from,still){
+ const[t,tc,b,bc,bl,pn]=await Promise.all([...Object.keys(KEY).map(k=>all(k,from&&(k==="bookings"||k==="blocks")?from:"")),sb.from("personal_notes").select("*")]);
+ if(still&&!still())return false;
+ const got=new Set(b.map(x=>x.id)),oldB=from?db.bookings.filter(x=>x.date<from&&!got.has(x.id)):[],oldK=from?db.blocks.filter(k=>k.split("|")[1]<from):[];
  db.trainers=t.map(x=>({...x,phone:tc.find(c=>c.trainer_id===x.id)?.phone||""}));
- db.bookings=b.map(x=>{const c=bc.find(c=>c.booking_id===x.id);return{id:x.id,trainerId:x.trainer_id,sport:x.sport,name:x.name,date:x.date,hour:x.hour,min:x.minute||0,status:x.status,seen:x.seen,kind:x.kind||"회원",memo:x.memo||"",paid:!!x.paid,phone:c?.phone||"",email:c?.email||""}});
- db.blocks=bl.map(x=>`${x.trainer_id}|${x.date}|${x.hour}`);
+ db.bookings=[...oldB,...b.map(x=>{const c=bc.find(c=>c.booking_id===x.id);return{id:x.id,trainerId:x.trainer_id,sport:x.sport,name:x.name,date:x.date,hour:x.hour,min:x.minute||0,status:x.status,seen:x.seen,kind:x.kind||"회원",memo:x.memo||"",paid:!!x.paid,phone:c?.phone||"",email:c?.email||""}})];
+ db.blocks=[...oldK,...bl.map(x=>`${x.trainer_id}|${x.date}|${x.hour}`)];
  // 개인 일정은 본인 것만 내려온다. 표가 아직 없으면 빈 채로 둔다
- db.notes=Object.fromEntries(((await sb.from("personal_notes").select("*")).data||[]).map(x=>[`${x.trainer_id}|${x.date}|${x.hour}`,x.memo]));
- snap=rows();
+ db.notes=Object.fromEntries((pn.data||[]).map(x=>[`${x.trainer_id}|${x.date}|${x.hour}`,x.memo]));
+ snap=rows();return true;
 }
 async function signedIn(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return;
@@ -433,7 +437,6 @@ const blocked=(tid,date,h)=>db.blocks.includes(`${tid}|${date}|${h}`);
 
 const dueList=()=>db.bookings.filter(b=>b.kind==="투숙객"&&!b.paid&&(b.status==="예약"||b.status==="완료")&&canEdit(b.trainerId)&&isPast(b.date,b.hour,b.min||0));
 const dueDot=m=>{const n=m==="결제 대기"?dueList().length:0;return n?`<i class=dot>${n}</i>`:""};
-function updateTitle(){document.title="Metropolitan Fitness Club · PT 예약"}
 const MAIL_TITLE={request:"예약 요청 알림",confirm:"예약 확정",reject:"예약 거절 안내",test:"테스트 메일"};
 async function mail(type,b={}){
  const booking={...b,trainer:b.trainerId?tname(b.trainerId):""};
@@ -447,12 +450,20 @@ async function mail(type,b={}){
 }
 function modal(html){const m=document.createElement("div");m.className="modal";m.innerHTML=`<div>${html}</div>`;
  m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m);return m}
+// 예약 변경 기록 (운영자만). 표가 아직 없으면 아무것도 보이지 않는다
+async function bookingLogs(id,box){
+ const{data}=await sb.from("booking_logs").select("at,actor,action,detail").eq("booking_id",id).order("id",{ascending:false}).limit(50);
+ if(!data||!box.isConnected)return;
+ box.innerHTML=`<h2>변경 기록</h2>${data.map(l=>`<p style="margin:6px 0"><b>${esc(l.action)}</b> · ${esc(l.actor)} · <small>${new Date(l.at).toLocaleString("ko-KR",{dateStyle:"short",timeStyle:"short"})}</small>${l.detail?`<br><small>${esc(l.detail)}</small>`:""}</p>`).join("")||"<p><small>기록을 시작하기 전에 등록된 예약입니다.</small></p>"}`;
+}
 function showBooking(id){
  const b=db.bookings.find(x=>x.id==id);if(!b)return;
  const t=db.trainers.find(t=>t.id==b.trainerId);
  const rows=[["일시",`${b.date} ${bspan(b)}`],["종목",b.sport||t?.sport||""],[b.trainerId==ROOM?"유형":"강사",`${t?.org?t.org+" · ":""}${tname(b.trainerId)}`],["이름",b.name],["구분",b.kind||"회원"],["메모",b.memo||"-"],["상태",b.status]];
  if(b.kind==="투숙객")rows.push(["결제",b.paid?"결제 완료":"미결제"]);
- const m=modal(`<h2>예약 내용</h2><dl class=info>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl><div class=row><button id=no>닫기</button>${canEdit(b.trainerId)?`<button class=sec id=edit>수정</button><button class=sec id=cancel>예약 취소</button>`:""}</div>`);
+ const m=modal(`<h2>예약 내용</h2><dl class=info>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl><div class=row><button id=no>닫기</button>${canEdit(b.trainerId)&&active(b)?`<button class=sec id=edit>수정</button><button class=sec id=cancel>예약 취소</button>`:""}${canEdit(b.trainerId)&&b.kind==="투숙객"&&b.paid?`<button class=sec id=unpay>결제 되돌리기</button>`:""}</div><div id=logs></div>`);
+ const up=m.querySelector("#unpay");if(up)up.onclick=()=>{m.remove();confirmBox("결제 완료를 되돌릴까요?<br>예약 시간이 지났으면 결제 대기에 다시 올라옵니다.",()=>{const x=db.bookings.find(x=>x.id==id);if(x){x.paid=false;save();render()}})};
+ if(S.role==="admin")bookingLogs(id,m.querySelector("#logs"));
  m.querySelector("#no").onclick=()=>m.remove();
  const ed=m.querySelector("#edit");if(ed)ed.onclick=()=>{m.remove();editBooking(id)};
  const c=m.querySelector("#cancel");if(c)c.onclick=()=>{m.remove();confirmBox("이 예약을 취소할까요?",()=>{const x=db.bookings.find(x=>x.id==id);if(x){x.status="취소";save();render()}})};
@@ -500,6 +511,7 @@ function render(){
  const app=$("#app");
  const key=[view,S.tab,S.tt,S.week].join(),pos=key===S.key?[...app.querySelectorAll(".scroll")].map(e=>[e.scrollLeft,e.scrollTop]):[];
  setTimeout(()=>{S.key=[view,S.tab,S.tt,S.week].join();app.querySelectorAll(".scroll").forEach((e,i)=>{if(pos[i]){e.scrollLeft=pos[i][0];e.scrollTop=pos[i][1]}})});
+ if(S.boot){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club" style="animation:none"></div><p>불러오는 중…</p></div>`;return}
  if(!S.role){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><h1 class=intro aria-label="PT Scheduler">${[..."PT Scheduler"].map((c,i)=>`<i aria-hidden=true style="animation-delay:${i*.015}s">${c}</i>`).join("")}</h1><p class=brands><span>DREAM RUN</span><span>BLACK FISH</span><span>Tempo di All</span></p>
   <form id=lf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=le placeholder="핸드폰번호 또는 이메일" autocomplete=username required><input id=lp type=password placeholder="비밀번호" autocomplete=current-password required><button>로그인</button></form>
   <div class=row><button disabled>투숙객 (준비 중)</button></div></div>`;
@@ -516,7 +528,6 @@ function render(){
  // 꺼 둔 메뉴는 숨긴다 (지정 계정은 흐리게 보이고 계속 쓸 수 있음)
  const off=m=>view!=="guest"&&!!S.hidden?.includes(m),menus=base.filter(m=>S.owner||!off(m));if(!menus.includes(S.tab))S.tab=menus[0];
  const label={guest:"투숙객",trainer:"강사",admin:"운영자",rep:"대표·팀장"}[S.role];
- updateTitle();
  app.innerHTML=`<div class=top><div class=who>${label} 로그인</div><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><div class=right><button class=sec id=pw>비밀번호 변경</button> <button class=sec id=out>로그아웃</button></div></div>
   <div class=layout><div class=side>
   ${menus.map(m=>`<a class="${m==S.tab?"on":""}" data-m="${m}"${off(m)?` style="opacity:.4"`:""}>${m}${dueDot(m)}</a>`).join("")}
@@ -651,9 +662,8 @@ function onoff(p){
  const days=weekDays();let painting=null,tapped=null;
  const mine=S.trainer==S.me;
  const label=(k,off)=>off?(mine&&db.notes?.[k]?`<span>${esc(db.notes[k])}</span>`:"OFF"):"ON";
- p.insertAdjacentHTML("beforeend",`<h2>${esc(tname(S.trainer))} 강사 근무 ON/OFF 스케줄</h2><p>${mine?"클릭 또는 드래그로 전환합니다. OFF 시간은 투숙객이 예약할 수 없습니다. <b>OFF 칸을 누르면 개인 일정을 적을 수 있습니다.</b>":"보기 전용입니다. ON/OFF는 해당 강사 본인만 바꿀 수 있습니다."}</p>
- ${mine?"<div class=row><button class=sec id=allon>이 주 전체 ON</button><button class=sec id=alloff>이 주 전체 OFF</button></div>":""}
- <div class=scroll><table class=grid><tr><th></th>${days.map(dayHead).join("")}</tr>
+ p.insertAdjacentHTML("beforeend",`<h2>${esc(tname(S.trainer))} 강사 근무 ON/OFF 스케줄</h2><p>${mine?"클릭 또는 드래그로 전환합니다. OFF 시간은 투숙객이 예약할 수 없습니다. <b>OFF 칸을 누르면 개인 일정을 적을 수 있습니다. 날짜를 누르면 하루를 한 번에 OFF로 바꿉니다.</b>":"보기 전용입니다. ON/OFF는 해당 강사 본인만 바꿀 수 있습니다."}</p>
+ <div class=scroll><table class=grid><tr><th></th>${days.map(d=>mine?dayHead(d).replace("<th ",`<th data-od=${fmt(d)} style="cursor:pointer;text-decoration:underline;text-underline-offset:3px" `):dayHead(d)).join("")}</tr>
  ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr><th>${pad(h)}</th>${days.map(d=>{const ds=fmt(d),k=`${S.trainer}|${ds}|${h}`;
   const bk=taken(S.trainer,ds,h);const off=db.blocks.includes(k);
   return `<td class="cell2 ${bk?"bk-c":off?"off-c":"on-c"}" ${mine?"":`style="cursor:default"`} data-k="${k}" ${bk?"data-b=1":""}>${bk?"예약":label(k,off)}</td>`}).join("")}</tr>`}).join("")}</table></div>`);
@@ -666,9 +676,14 @@ function onoff(p){
    // 본인 OFF 칸: 누르기만 하면 일정 입력, 끌면 ON으로 칠하기
    if(mine&&off)tapped=td;else set(td,painting)};
   td.onmouseover=()=>{if(painting===null||td===tapped)return;if(tapped){set(tapped,painting);tapped=null}set(td,painting)}});
+ // 날짜를 누르면 그날 남은 시간(예약된 칸 제외)을 한 번에 OFF. 이미 모두 OFF면 ON으로
+ p.querySelectorAll("[data-od]").forEach(th=>th.onclick=()=>{
+  const date=th.dataset.od,label=`${+date.slice(5,7)}/${+date.slice(8)}(${DOW[new Date(date+"T00:00").getDay()]})`;
+  const tds=[...p.querySelectorAll("[data-k]")].filter(td=>{const[,d,h]=td.dataset.k.split("|");return d===date&&!td.dataset.b&&!isPast(d,+h)});
+  if(!tds.length)return alert(`${label}에는 바꿀 수 있는 시간이 없습니다.`);
+  const off=tds.some(td=>!db.blocks.includes(td.dataset.k));
+  confirmBox(off?`${label} 남은 시간을 모두 OFF로 바꿀까요?<br>이미 잡힌 예약은 그대로 둡니다.`:`${label}은 모두 OFF입니다.<br>남은 시간을 모두 ON으로 바꿀까요?`,()=>{tds.forEach(td=>set(td,off));save();render()})});
  document.onmouseup=()=>{if(painting===null)return;painting=null;if(tapped){const k=tapped.dataset.k;tapped=null;noteBox(k)}else save()};
- const all=off=>{p.querySelectorAll("[data-k]").forEach(td=>{if(!isPast(td.dataset.k.split("|")[1],+td.dataset.k.split("|")[2]))set(td,off)});save()};
- $("#allon").onclick=()=>all(false);$("#alloff").onclick=()=>all(true);
 }
 function payPage(p){
  p.innerHTML+=`<p>투숙객 예약은 예약 시간이 되면 여기에 올라옵니다. 결제를 받으면 [결제 완료]를 누르세요.</p>`+
@@ -706,7 +721,8 @@ function allBookings(p){
  p.innerHTML+=`<div class=row><label style="margin:0">기간</label><input type=date id=from value="${S.from}" style="width:auto"><span>~</span><input type=date id=to value="${S.to}" style="width:auto"></div>
  <div class=row>${st.map(s=>`<span class="chip ${S.bf==s?"on":""}" data-s=${s}>${s}</span>`).join("")}</div>
  <div class=row><button id=xl>엑셀 다운로드 (${list.length}건)</button></div>`+
- bookingTable(list,()=>"");
+ bookingTable(list,b=>`<button class=sec data-o=${b.id}>보기</button>`);
+ p.querySelectorAll("[data-o]").forEach(e=>e.onclick=()=>showBooking(+e.dataset.o));
  p.querySelectorAll("[data-s]").forEach(e=>e.onclick=()=>{S.bf=e.dataset.s;render()});
  $("#from").onchange=e=>{S.from=e.target.value;render()};$("#to").onchange=e=>{S.to=e.target.value;render()};
  $("#xl").onclick=()=>downloadCsv(list);
@@ -822,7 +838,7 @@ function trainerAdmin(p){
  p.innerHTML+=`<div class=row><input id=o placeholder="소속" style="width:140px"><input id=n placeholder="이름" style="width:140px"><select id=s style="width:auto">${SPORTS.map(s=>`<option>${s}</option>`).join("")}</select>
  <input id=sp placeholder="전문분야" style="width:200px"><button id=add>추가</button></div>
  <div class=scroll><table><tr><th>소속</th><th>이름</th><th>연락처</th><th>종목</th><th>전문분야</th><th></th></tr>${db.trainers.map(t=>`<tr><td>${esc(t.org||"")}</td><td>${esc(t.name)}</td><td>${esc(t.phone||"")}</td><td>${esc(t.sport||"미정")}</td><td>${esc(t.spec)}</td><td><button class=danger data-d=${t.id}>삭제</button></td></tr>`).join("")}</table></div>
- <h2>연락처 일괄 등록</h2><p>"소속|이름,010-0000-0000" 형식으로 붙여넣으세요. 연락처는 이 브라우저에만 저장됩니다.</p>
+ <h2>연락처 일괄 등록</h2><p>"소속|이름,010-0000-0000" 형식으로 붙여넣으세요. 연락처는 서버에 저장되고 운영자와 본인만 볼 수 있습니다.</p>
  <textarea id=bulk rows=6 style="width:100%;border:0;border-radius:20px;padding:16px;font:inherit"></textarea><div class=row><button id=imp>등록</button></div>
  <h2>강사 프로필</h2><div id=prof></div>`;
  trainerList($("#prof"));
@@ -964,12 +980,19 @@ const PAGES={
  admin:{"주간 시간표":timetable,"결제 대기":payPage,"대시보드":dashboard,"전체 예약":allBookings,"PT 문의":inquiryPage,"근무 스케줄":schedulePage,"강사 관리":trainerAdmin,"운영 설정":settings}
 };
 document.addEventListener("mousedown",()=>mouseDown=true,true);document.addEventListener("mouseup",()=>mouseDown=false,true);
-render();
-signedIn().then(render).catch(e=>alert("데이터를 불러오지 못했습니다: "+e.message));
-setInterval(async()=>{
- const idle=()=>S.role&&!S.mustChange&&!pending&&!mouseDown&&["주간 시간표","결제 대기"].includes(S.tab)&&!document.querySelector(".modal")&&document.activeElement?.tagName!=="SELECT";
- if(!idle())return;try{await load();if(idle())render()}catch(e){}
-},20000);
+// 이미 로그인된 기기에서는 로그인 화면(인트로)을 거치지 않는다
+S.boot=true;render();
+signedIn().catch(e=>alert("데이터를 불러오지 못했습니다: "+e.message)).then(()=>{S.boot=false;render()});
+// 20초마다 최근 31일 이후만, 5분마다 전체를 새로 받는다. 화면을 안 보고 있으면 쉬었다가 돌아오면 바로 받는다
+let lastFull=Date.now(),polling=false;
+async function poll(){
+ const idle=()=>S.role&&!S.mustChange&&!pending&&!mouseDown&&!document.hidden&&["주간 시간표","결제 대기"].includes(S.tab)&&!document.querySelector(".modal")&&document.activeElement?.tagName!=="SELECT";
+ if(polling||!idle())return;polling=true;
+ const e0=edits,full=Date.now()-lastFull>300000;
+ try{if(await load(full?"":fmt(addDays(new Date(),Math.min(-31,S.week*7))),()=>idle()&&edits===e0)){if(full)lastFull=Date.now();render()}}catch(e){}
+ polling=false;
+}
+setInterval(poll,20000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
 </script>
 </body>
 </html>
