@@ -167,7 +167,8 @@ table.sch td[data-n]{cursor:pointer;background-image:linear-gradient(225deg,#d92
 .logo img{height:46px;width:auto;vertical-align:middle}
 .hero .logo img{height:56px;filter:brightness(0) invert(.93)}
 @media(max-width:800px){.logo img{height:30px}.hero .logo img{height:44px}}
-.hero h1{margin-bottom:48px}
+.hero h1{margin-bottom:14px}
+.hero p.brands{margin:0 0 40px;letter-spacing:.14em;font-size:14px;color:#d6d6d0}.brands span{display:block;line-height:2}
 /* 모바일 시간표: 화면에 꽉 차게 */
 @media(max-width:800px){
  .layout:has(.tt){padding:0;gap:6px}.layout:has(.tt) .side,.layout:has(.tt) .tabs{margin-left:8px;margin-right:8px}.layout:has(.tt) .side{width:auto;align-self:stretch}.layout:has(.tt) .tabs{margin-bottom:6px}
@@ -371,7 +372,7 @@ function render(){
  const app=$("#app");
  const key=[view,S.tab,S.tt,S.week].join(),pos=key===S.key?[...app.querySelectorAll(".scroll")].map(e=>[e.scrollLeft,e.scrollTop]):[];
  setTimeout(()=>{S.key=[view,S.tab,S.tt,S.week].join();app.querySelectorAll(".scroll").forEach((e,i)=>{if(pos[i]){e.scrollLeft=pos[i][0];e.scrollTop=pos[i][1]}})});
- if(!S.role){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><h1>PT Scheduler</h1>
+ if(!S.role){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><h1>PT Scheduler</h1><p class=brands><span>DREAM RUN</span><span>BLACK FISH</span><span>Tempo di All</span></p>
   <form id=lf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=le placeholder="핸드폰번호 또는 이메일" autocomplete=username required><input id=lp type=password placeholder="비밀번호" autocomplete=current-password required><button>로그인</button></form>
   <div class=row><button disabled>투숙객 (준비 중)</button></div></div>`;
   $("#lf").onsubmit=async e=>{e.preventDefault();const{error}=await sb.auth.signInWithPassword({email:loginEmail($("#le").value),password:$("#lp").value});
