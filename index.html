@@ -651,7 +651,9 @@ function render(){
  // 휴대폰: 고른 메뉴가 화면 안에 보이게 옆으로 넘긴다
  const side=app.querySelector(".side"),on=side.querySelector(".on");if(on)side.scrollLeft=on.offsetLeft-side.offsetLeft-(side.clientWidth-on.offsetWidth)/2;
  const logo=app.querySelector(".top .logo");
- if(S.role!=="guest"){logo.style.cursor="pointer";logo.onclick=()=>{view=S.role;S.tab="주간 시간표";render();scrollTo(0,0)}}
+ if(S.role!=="guest"){logo.style.cursor="pointer";logo.title="처음 화면으로";
+  // 로그인 직후 화면으로: 이번 주, 전체 종목, 전체 강사, 오늘 칸 넓게, 스크롤도 처음으로
+  logo.onclick=()=>{view=S.role;Object.assign(S,{tab:"주간 시간표",week:0,tt:0,sport:"전체",wide:undefined,key:null,trainer:S.me||db.trainers[0]?.id});render();scrollTo(0,0)}}
  app.querySelectorAll("[data-m]").forEach(a=>a.onclick=()=>{S.tab=a.dataset.m;render()});
  app.querySelectorAll("[data-v]").forEach(a=>a.onclick=()=>{view=a.dataset.v;S.tab=null;render()});
  const th=$("#th");if(th)th.onclick=()=>setTheme(document.documentElement.dataset.theme==="light"?"dark":"light");
