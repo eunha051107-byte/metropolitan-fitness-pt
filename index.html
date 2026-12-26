@@ -209,29 +209,24 @@ table.sch td[data-n]{cursor:pointer;background-image:linear-gradient(225deg,#d92
 .acts #no:only-child,.acts #unpay{grid-column:1/-1}
 .modal #logs h2{font-size:18px;margin:20px 0 8px}
 @media(max-width:480px){.modal>div:has(.acts){padding:32px 24px}}
-/* 로그인 후 화면: 로그인 화면과 같은 먹색 바탕 위에 따뜻한 아이보리 판을 올린다 */
-:root{--bg:#ece5d9;--dark:#2b2825;--text:#2f2c28;--line:#ddd5c6;--soft:#f6f1e8}
+/* 로그인 후 화면: 로그인 화면과 같은 먹색 바탕 위에 밝은 그레이 판을 올린다 */
+:root{--bg:#e1e3e6;--dark:#2a2c30;--text:#2b2d31;--line:#dcdee1;--soft:#e9eaec}
 html{background:#131417}body{background:none}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 0%,#3a3c41 0%,#1b1c20 45%,#0c0d0f 100%)}
 .top{background:rgba(22,23,26,.96);border-bottom:1px solid rgba(255,255,255,.07)}
 .top .who{color:#a9a498}
 .top .logo img{filter:brightness(0) invert(.93)}
 .top button.sec,.tabs{background:rgba(255,255,255,.08);color:#e9e5dc;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-.top button.sec:hover{background:#f6f1e8;color:#2b2825}
+.top button.sec:hover{background:#f2f3f4;color:#2a2c30}
 .layout{padding-top:20px}
 .side a,.tabs a{color:#c9c4b8}
 .side a:hover{background:rgba(255,255,255,.08);color:#fff}
-.side a.on,.tabs a.on{background:#f6f1e8;color:#1d1b19;font-weight:400}
+.side a.on,.tabs a.on{background:#eef0f1;color:#1b1c1f;font-weight:400}
 .panel{box-shadow:0 24px 60px rgba(0,0,0,.35)}
-label,.eyebrow,.card small{color:#7d7262}
-.panel .eyebrow{color:#a08a63}
-.chip:hover{background:#e6ddcd}
-.scroll,.card,.due,.qa,.msg{box-shadow:0 1px 0 rgba(90,75,50,.08)}
-.tt th,.tt td,.grid th,.grid td{border-color:#ece5d8}
-.tt tr:first-child th,.grid tr:first-child th{border-bottom-color:#d8cebb}
-.tt td.h,.grid tr:not(:first-child) th{border-right-color:#d8cebb}
-.tt tr:first-child th,.tt td.h,.grid tr:first-child th,.grid tr:not(:first-child) th{background:#fbf8f2}
-.off-c,.note{background:#e0d7c6}.off-c{color:#94886f}
+label,.eyebrow,.card small{color:#686b71}
+.panel .eyebrow{color:#73767c}
+.chip:hover{background:#dcdee1}
+.scroll,.card,.due,.qa,.msg{box-shadow:0 1px 0 rgba(40,45,55,.06)}
 .modal button.sec{background:#fff}
 @media(max-width:800px){.layout{padding-top:6px}.layout:has(.tt){padding-top:6px}.panel:has(.tt){border-radius:18px 18px 0 0;padding-top:12px}}
 /* 투숙객 화면 */
@@ -263,7 +258,7 @@ label,.eyebrow,.card small{color:#7d7262}
 .guest .ginfo label{margin:0;color:#aaa497;letter-spacing:.02em}.guest input{max-width:none;margin-top:6px;border-radius:0;padding:12px 2px;background:none;color:#f3efe6;box-shadow:inset 0 -1px 0 rgba(255,255,255,.3)}
 .guest input:focus{box-shadow:inset 0 -2px 0 #c8ae7c}.guest input::placeholder{color:#7f7a70}
 .guest input:-webkit-autofill{-webkit-text-fill-color:#f3efe6;transition:background-color 99999s}
-.gsum{position:sticky;top:116px;background:var(--soft);color:var(--text);border-radius:22px;padding:28px}
+.gsum{position:sticky;top:116px;background:#f6f1e8;color:#2f2c28;border-radius:22px;padding:28px}
 .gsum .eyebrow{color:#8a6f3c}.gsum dl{display:grid;grid-template-columns:auto 1fr;gap:14px 20px;margin:18px 0 26px}.gsum dt{color:#7d7262}.gsum dd{margin:0;text-align:right;font-weight:400}
 .guest #go,.guest .glook button{width:100%;background:#1d1b19;color:#f6f1e8;border-radius:56px;padding:15px;box-shadow:none}.guest #go:not(:disabled):hover{background:#000}.guest .glook button{background:#f3ede1;color:#1d1b19}
 .gb{display:flex;justify-content:space-between;align-items:center;gap:16px;border-top:1px solid rgba(255,255,255,.12);padding:20px 0}.gb small,.gb span{display:block;color:#aaa497;font-size:13px}.gb b{display:block;font-size:22px;font-weight:300;margin:2px 0}
@@ -272,16 +267,14 @@ label,.eyebrow,.card small{color:#7d7262}
  .gsum .eyebrow,.gsum dt{display:none}.gsum dl{display:flex;flex-wrap:wrap;gap:0 8px;margin:0;font-size:14px}.gsum dd:last-child{flex-basis:100%;text-align:left;font-size:17px}.guest #go{width:auto;padding:13px 20px}}
 @media(max-width:800px){.panel.guest{padding:10px 10px 30px}.ghead{margin-bottom:26px}.gsport button{min-height:104px;padding:16px}.gsport b{font-size:21px}.gtr{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gtr button{padding:12px 10px;gap:10px}.gtr i{width:36px;height:36px;font-size:15px}.gtr em{display:none}
  .gs{padding:20px 0 26px}.gpart{grid-template-columns:minmax(0,1fr);gap:6px}.gpart>small{padding:0}.gpart>div{grid-template-columns:repeat(4,minmax(0,1fr))}.ginfo{grid-template-columns:minmax(0,1fr)}}
-/* 주간 시간표와 ON/OFF 표: 베이지 바탕에 차분한 흙빛 종목 색 */
-.panel:has(.tt){background:#efe7d9}
-.scroll:has(.tt),.scroll:has(.grid){background:#fbf7ef}
-.tt th,.tt td,.grid th,.grid td{border-color:#e6dccb}
-.tt tr:first-child th,.tt td.h,.grid tr:first-child th,.grid tr:not(:first-child) th{background:#e6dac5;border-color:#d6c8b0}
-.now{background:rgba(160,120,60,.1)}
-.cell{color:#26221d;border-radius:8px}.cell .sp{background:#fbf7ef;box-shadow:none}.cell button{color:#5d5446}
-.add{color:#94886f}.add:hover{background:#2b2825;color:#fff}
-.note{background:#e2d6c1;color:#2f2c28}
-.on-c{background:#fbf7ef}.off-c{background:#ddd0ba;color:#7d7058}.bk-c{background:#6b5a43;color:#fff}
+/* 주간 시간표와 ON/OFF 표: 밝은 그레이 */
+.tt th,.tt td,.grid th,.grid td{border-color:#e3e5e8}
+.tt tr:first-child th,.tt td.h,.grid tr:first-child th,.grid tr:not(:first-child) th{background:#dcdee1;border-color:#cdd0d4}
+.now{background:rgba(80,90,105,.08)}
+.cell{color:#1f2225;border-radius:8px}.cell .sp{background:#fff;box-shadow:none}.cell button{color:#4d5157}
+.add{color:#8b8f95}.add:hover{background:#2a2c30;color:#fff}
+.note{background:#dfe1e5;color:#2b2d31}
+.off-c{background:#d3d6da;color:#666a70}.bk-c{background:#3d4046;color:#fff}
 </style>
 </head>
 <body>
@@ -398,7 +391,7 @@ vec2 shove(vec2 p){float b=boxd(p);return normalize(vec2(p.x*.6,p.y)+1e-4)*push*
   requestAnimationFrame(step);
 }
 const SPORTS=["헬스","수영","골프","필라테스"];
-const SPORT_BG={헬스:"#dfa583",수영:"#9fbfd0",골프:"#b3c08c",필라테스:"#e6cd85"};
+const SPORT_BG={헬스:"#e8b590",수영:"#a9c8df",골프:"#bccb98",필라테스:"#ead58f"};
 const H0=6,H1=21;
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,"0");
