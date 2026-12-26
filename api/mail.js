@@ -53,6 +53,21 @@ function build(type, b, admin) {
   return null;
 }
 
+// 업체별 Teams 채널 웹훅 (Vercel 환경변수). 주소가 등록된 업체만 게시한다
+const TEAMS = { "드림런": "TEAMS_WEBHOOK_URL", "블랙피쉬": "TEAMS_WEBHOOK_BLACKFISH", "템포디올": "TEAMS_WEBHOOK_TEMPODIALL" };
+
+async function postTeams(url, subject, text) {
+  // Teams 카드는 줄바꿈 한 번을 무시하므로 줄마다 나눠 넣는다
+  const lines = text.split(/\r?\n/).map(line => ({ type: "TextBlock", text: line || " ", wrap: true, spacing: "None" }));
+  const card = { type: "AdaptiveCard", $schema: "http://adaptivecards.io/schemas/adaptive-card.json", version: "1.4",
+    body: [{ type: "TextBlock", text: subject, weight: "Bolder", size: "Medium", wrap: true }, ...lines,
+      { type: "TextBlock", text: "Metropolitan Fitness Club", isSubtle: true, wrap: true }],
+    actions: [{ type: "Action.OpenUrl", title: "PT 문의 처리하기", url: "https://hotel-fitness-pt.vercel.app" }] };
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(8000),
+    body: JSON.stringify({ type: "message", attachments: [{ contentType: "application/vnd.microsoft.card.adaptive", content: card }] }) });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+}
+
 // 업체 대표 문의: 받는 주소는 화면에서 받지 않고 DB(org_contacts)에 등록된 것만 쓴다
 async function inquiry(req, res, c, body) {
   const fail = reason => res.status(200).json({ ok: false, reason });
@@ -75,17 +90,26 @@ async function inquiry(req, res, c, body) {
     const replyTo = EMAIL_RE.test(me || "") && !me.endsWith("@pt.example.com") ? me : c.admin;
     const t = nodemailer.createTransport({ host: c.host, port: c.port, secure: c.port === 465, auth: { user: c.user, pass: c.pass } });
     // 서로의 주소가 보이지 않게 한 명씩 보낸다
-    const failed = [];
+    const failed = [], mailed = new Set();
     for (const x of list) {
       try {
         await t.sendMail({ from: `"Metropolitan Fitness Club" <${c.from}>`, to: x.email, replyTo, subject, text: `${x.org === "전체" ? `[사본] 받는 대표: ${targets}` : `${x.org} ${x.name} 대표님께`}\n\n${text}\n\nMetropolitan Fitness Club` });
+        mailed.add(x.org);
       } catch (e) {
         console.error("inquiry mail failed:", e.message);
         failed.push(`${x.org} ${x.name}`);
       }
     }
-    if (failed.length) return fail(`${list.length - failed.length}명 발송, 실패: ${failed.join(", ")}`);
-    res.status(200).json({ ok: true, sent: list.length });
+    // 메일이 나간 업체의 Teams 채널에도 게시. Teams가 실패해도 메일 결과는 그대로다
+    const teams = [], teamsFailed = [];
+    for (const org of mailed) {
+      const url = process.env[TEAMS[org]];
+      if (!url) continue;
+      try { await postTeams(url, subject, text); teams.push(org); }
+      catch (e) { console.error("teams post failed:", org, e.name); teamsFailed.push(org); }
+    }
+    if (failed.length) return res.status(200).json({ ok: false, reason: `${list.length - failed.length}명 발송, 실패: ${failed.join(", ")}`, teams, teamsFailed });
+    res.status(200).json({ ok: true, sent: list.length, teams, teamsFailed });
   } catch (e) {
     console.error("inquiry failed:", e.message);
     fail("서버 오류가 발생했습니다");
