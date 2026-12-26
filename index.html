@@ -184,25 +184,22 @@ table.sch td[data-n]{cursor:pointer;background-image:linear-gradient(225deg,#d92
  .panel:has(.tt) .weeknav button,.panel:has(.tt) select{padding-top:5px;padding-bottom:5px;font-size:13px}.panel:has(.tt) select{padding-left:12px;padding-right:12px}
  .panel .scroll:has(.tt){border-radius:0;max-height:calc(100vh - 50px);max-height:calc(100dvh - 50px)}
 }
-/* 로그인 화면: 제목과 업체 이름이 나온 뒤, 마지막에 로고가 안개 속에서 드러난다 */
+/* 로그인 화면: 제목과 업체 이름이 나온 뒤, 마지막에 로고가 연기 속에서 드러난다 */
 .hero{position:relative;overflow:hidden}
 @media(prefers-reduced-motion:no-preference){
  .intro i,.brands span{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
  .brands span:nth-child(1){animation-delay:1.3s}.brands span:nth-child(2){animation-delay:1.55s}.brands span:nth-child(3){animation-delay:1.8s}
  .hero form,.hero .row{animation:fadein .8s ease-out 1.2s both}
- .hero .logo img{animation:emerge 1.6s ease-in-out 2s both}
- .hero .logo::before,.hero .logo::after{content:"";position:absolute;left:50%;top:50%;width:440px;height:170px;margin:-85px -220px;pointer-events:none;opacity:0;filter:blur(18px);z-index:1}
- .hero .logo::before{background:radial-gradient(ellipse 45% 40% at 35% 55%,rgba(205,208,214,.6),transparent 100%),radial-gradient(ellipse 35% 45% at 68% 42%,rgba(190,194,202,.45),transparent 100%);animation:mistL 2.3s ease-in-out 1.7s both}
- .hero .logo::after{background:radial-gradient(ellipse 40% 35% at 62% 60%,rgba(215,217,222,.55),transparent 100%),radial-gradient(ellipse 38% 40% at 30% 40%,rgba(180,184,194,.4),transparent 100%);animation:mistR 2.3s ease-in-out 1.7s both}}
+ .hero .logo img{animation:emerge 2s cubic-bezier(.3,.1,.25,1) 2.6s both}}
 .intro i{display:inline-block;font-style:normal;white-space:pre}
 @keyframes rise{from{opacity:0;transform:translateY(.5em);filter:blur(8px)}to{opacity:1;transform:none;filter:blur(0)}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 @keyframes emerge{
- 0%{opacity:0;transform:scale(.94);filter:brightness(0) invert(.93) blur(20px)}
- 45%{opacity:.45;filter:brightness(0) invert(.93) blur(9px)}
- 100%{opacity:1;transform:none;filter:brightness(0) invert(.93) blur(0)}}
-@keyframes mistL{0%{opacity:0;transform:translateX(-90px) scale(.8)}35%{opacity:1}100%{opacity:0;transform:translateX(70px) scale(1.25)}}
-@keyframes mistR{0%{opacity:0;transform:translateX(90px) scale(.85)}35%{opacity:1}100%{opacity:0;transform:translateX(-70px) scale(1.2)}}
+ 0%{opacity:0;transform:scale(.55);filter:brightness(0) invert(.93) blur(16px)}
+ 40%{opacity:.85;filter:brightness(0) invert(.93) blur(4px)}
+ 70%{opacity:1;transform:scale(1.16);filter:brightness(0) invert(.93) blur(0) drop-shadow(0 0 16px rgba(220,232,255,.7))}
+ 100%{opacity:1;transform:none;filter:brightness(0) invert(.93) blur(0) drop-shadow(0 0 0 transparent)}}
+.hero .logo canvas{position:absolute;left:50%;top:50%;pointer-events:none;z-index:1}
 /* 로고는 제목 위에 함께 두고, 낮은 화면에서는 간격을 줄여 한 화면에 담는다 */
 .hero{min-height:100dvh}.hero .logo{position:relative;top:auto;margin-bottom:28px}.hero .logo img{display:block;margin:auto}
 @media(max-height:700px){.hero{padding:16px 24px}.hero .logo{margin-bottom:14px}.hero h1{font-size:42px;margin-bottom:6px}.hero p.brands{margin-bottom:20px}.brands span{line-height:1.7}.hero .row{margin:4px 0}.hero button{padding:12px 34px}.hero input{padding:11px 20px}}
@@ -212,6 +209,115 @@ table.sch td[data-n]{cursor:pointer;background-image:linear-gradient(225deg,#d92
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+// 로그인 화면의 연기: 유체를 계산해서 흐르게 하고, 로고가 뒤에서 앞으로 나오며 연기를 밀어낸다.
+// 한 번 재생한 뒤 멈춘다. 지원하지 않는 기기에서는 CSS의 emerge 애니메이션만 나온다
+function smoke(box){
+  if(!box||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  const logo=box.querySelector("img");
+  // 로고 크기를 알아야 하므로 이미지를 불러온 뒤에 시작한다
+  if(!logo.offsetWidth){if(!logo.complete||logo.naturalWidth)logo.addEventListener("load",()=>box.isConnected&&smoke(box),{once:true});return}
+  const CW=640,CH=440,A=CW/CH,c=document.createElement("canvas");
+  c.width=CW*1.25;c.height=CH*1.25;c.setAttribute("aria-hidden","true");
+  const g=c.getContext("webgl2",{antialias:false,depth:false});
+  if(!g||!(g.getExtension("EXT_color_buffer_float")||g.getExtension("EXT_color_buffer_half_float")))return;
+  const HEAD=`precision highp float;varying vec2 v;uniform vec2 px;uniform float dt,t;uniform sampler2D u,s;const vec2 A=vec2(${A.toFixed(5)},1.);
+#define T(o) texture2D(u,v+px*o)
+`,NOISE=`float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+`,LOGO=`uniform vec3 lg;uniform float push;
+float boxd(vec2 p){vec2 q=abs(p)-lg.xy;return length(max(q,0.))+min(max(q.x,q.y),0.);}
+// 로고가 다가오며 연기를 사방으로 미는 속도
+vec2 shove(vec2 p){float b=boxd(p);return normalize(vec2(p.x*.6,p.y)+1e-4)*push*.5*smoothstep(0.,.10,length(p))*exp(-max(b,0.)/.13);}
+`;
+  const compile=src=>{
+    const p=g.createProgram();
+    for(const [k,q] of [[g.VERTEX_SHADER,"attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}"],[g.FRAGMENT_SHADER,HEAD+src]]){
+      const o=g.createShader(k);g.shaderSource(o,q);g.compileShader(o);g.attachShader(p,o)}
+    g.bindAttribLocation(p,0,"a");g.linkProgram(p);
+    if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getShaderInfoLog(g.getAttachedShaders(p)[1])||"link");
+    const loc={};return {p,at:k=>loc[k]??=g.getUniformLocation(p,k)}};
+  let P;
+  try{P={
+    advect:compile(`uniform float keep;void main(){gl_FragColor=texture2D(s,v-dt*texture2D(u,v).xy/A)*keep;}`),
+    move:compile(LOGO+`uniform float keep;void main(){vec2 p=(v-.5)*A;float q=.006;
+ float dv=(shove(p+vec2(q,0.)).x-shove(p-vec2(q,0.)).x+shove(p+vec2(0.,q)).y-shove(p-vec2(0.,q)).y)/(2.*q);
+ gl_FragColor=texture2D(s,v-dt*(texture2D(u,v).xy+shove(p))/A)*keep*exp(-dt*clamp(dv,-3.2,14.));}`),
+    // 연기를 뿜는 힘 + 로고가 밀어내는 힘
+    force:compile(NOISE+LOGO+`uniform vec4 e[6];uniform float on;void main(){vec2 p=(v-.5)*A;vec2 w=texture2D(u,v).xy;
+ for(int i=0;i<6;i++){vec2 d=p-e[i].xy;w+=(e[i].zw-w)*on*min(1.,dt*16.)*exp(-dot(d,d)/.003);}
+ float D=texture2D(s,v).r;float q=.02;vec2 z=p*7.+vec2(0.,-t*1.5);
+ w+=vec2(n(z+vec2(0.,q))-n(z-vec2(0.,q)),n(z-vec2(q,0.))-n(z+vec2(q,0.)))/(2.*q)*dt*1.1*min(D,1.);
+ w.y+=D*dt*.22;
+ float b=boxd(p);vec2 o=normalize(vec2(p.x*.55,p.y)+1e-4);
+ w+=o*push*dt*5.*exp(-max(b,0.)/.07)*smoothstep(-.12,.0,b);
+ gl_FragColor=vec4(w*(1.-dt*(.35+push*3.)),0.,1.);}`),
+    curl:compile(`void main(){gl_FragColor=vec4(.5*(T(vec2(1,0)).y-T(vec2(-1,0)).y-T(vec2(0,1)).x+T(vec2(0,-1)).x),0.,0.,1.);}`),
+    vort:compile(`void main(){float C=T(vec2(0)).x;vec2 f=vec2(abs(T(vec2(0,1)).x)-abs(T(vec2(0,-1)).x),abs(T(vec2(-1,0)).x)-abs(T(vec2(1,0)).x));f=f/(length(f)+1e-4)*C*dt*6.;gl_FragColor=vec4(texture2D(s,v).xy+f,0.,1.);}`),
+    div:compile(LOGO+`void main(){float d=.5*(T(vec2(1,0)).x-T(vec2(-1,0)).x+T(vec2(0,1)).y-T(vec2(0,-1)).y);d-=push*5.*px.y*smoothstep(.04,-.01,boxd((v-.5)*A));gl_FragColor=vec4(d,0.,0.,1.);}`),
+    press:compile(`void main(){gl_FragColor=vec4((T(vec2(1,0)).x+T(vec2(-1,0)).x+T(vec2(0,1)).x+T(vec2(0,-1)).x-texture2D(s,v).x)*.25,0.,0.,1.);}`),
+    grad:compile(`void main(){gl_FragColor=vec4(texture2D(s,v).xy-.5*vec2(T(vec2(1,0)).x-T(vec2(-1,0)).x,T(vec2(0,1)).x-T(vec2(0,-1)).x),0.,1.);}`),
+    dye:compile(NOISE+LOGO+`uniform vec4 e[6];uniform float on;void main(){vec2 p=(v-.5)*A;float d=texture2D(u,v).r;
+ for(int i=0;i<6;i++){vec2 q=p-e[i].xy;float k=n(p*34.+float(i)*9.+t*7.)*.65+n(p*80.-t*9.)*.35;d+=on*dt*15.*smoothstep(.32,.72,k)*exp(-dot(q,q)/.0023);}
+ d*=exp(-dt*push*8.*smoothstep(.05,-.01,boxd(p)));
+ gl_FragColor=vec4(min(d,2.2),0.,0.,1.);}`),
+    show:compile(`uniform float fade;void main(){float d=T(vec2(0)).r;
+ vec2 q=vec2(T(vec2(4,0)).r-T(vec2(-4,0)).r,T(vec2(0,4)).r-T(vec2(0,-4)).r);
+ float l=clamp(.60+dot(q,vec2(.25,-.75))*.42+.2*d,0.,1.);
+ vec2 m=smoothstep(vec2(0.),vec2(.16,.14),min(v,1.-v));
+ float a=(1.-exp(-pow(d,1.35)*1.25))*m.x*m.y*mix(.6,1.,smoothstep(.05,.3,v.y))*fade;
+ gl_FragColor=vec4(mix(vec3(.36,.42,.52),vec3(.97,.98,1.),l)*a,a);}`)
+  }}catch(err){console.warn("smoke:",err.message);return}
+  const tex=(w,h)=>{const x=g.createTexture(),f=g.createFramebuffer();g.bindTexture(g.TEXTURE_2D,x);
+    for(const [k,q] of [[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,k,q);
+    g.texImage2D(g.TEXTURE_2D,0,g.RGBA16F,w,h,0,g.RGBA,g.HALF_FLOAT,null);
+    g.bindFramebuffer(g.FRAMEBUFFER,f);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,x,0);g.clear(g.COLOR_BUFFER_BIT);return {x,f,w,h}};
+  const pair=(w,h)=>{let a=tex(w,h),b=tex(w,h);return {get r(){return a},get w(){return b},flip(){[a,b]=[b,a]}}};
+  const SW=192,SH=132,vel=pair(SW,SH),prs=pair(SW,SH),dye=pair(c.width,c.height),crl=tex(SW,SH),dvg=tex(SW,SH);
+  if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)return;
+  g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);
+  g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
+  const run=(k,out,U,S,f={})=>{const q=P[k];g.useProgram(q.p);g.bindFramebuffer(g.FRAMEBUFFER,out?out.f:null);g.viewport(0,0,out?out.w:c.width,out?out.h:c.height);
+    [[U,"u"],[S,"s"]].forEach(([x,nm],i)=>{if(x){g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,x.x);g.uniform1i(q.at(nm),i)}});
+    g.uniform2f(q.at("px"),1/U.w,1/U.h);g.uniform1f(q.at("dt"),DT);g.uniform1f(q.at("t"),t);
+    for(const n in f)f[n].length===24?g.uniform4fv(q.at(n),f[n]):f[n].length?g.uniform3fv(q.at(n),f[n]):g.uniform1f(q.at(n),f[n]);
+    g.drawArrays(g.TRIANGLES,0,3)};
+  const DT=1/60,END=3.6,PUSH=1.45,sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+  // 로고 크기: 멀리(뒤)에서 다가와 살짝 커졌다가 제자리로
+  const size=()=>.42+.72*sm(PUSH-.3,PUSH+.7,t)-.14*sm(PUSH+.7,PUSH+1.45,t);
+  // 연기 크기는 로고 너비에 맞춘다
+  const cw=logo.offsetWidth*2.5,ch=cw/A,hw=logo.offsetWidth/2/ch,hh=logo.offsetHeight/2/ch;
+  c.style.cssText=`width:${cw}px;height:${ch}px;margin:${-ch/2}px 0 0 ${-cw/2}px`;
+  let t=0;
+  const sim=()=>{
+    const e=new Float32Array(24),on=sm(0,.12,t)*(1-sm(1.15,1.6,t));
+    [[-.40,-.08,1.0,.3],[.40,-.06,-1.0,.35],[-.15,-.18,.2,.75],[.16,-.19,-.2,.7],[-.28,.10,.7,-.4],[.29,.12,-.75,-.4]].forEach(([x,y,a,b],i)=>{
+      const w=Math.sin(t*(5+i*.7)+i*2),z=Math.cos(t*(4.3+i*.5)+i);
+      e.set([x*.78+w*.04,y*.78+z*.03,(a+z*.55)*.78,(b+w*.55)*.78],i*4)});
+    const k=size(),f={e,on,lg:[hw*k,hh*k,0],push:sm(PUSH-.1,PUSH+.2,t)*(1-sm(PUSH+.3,PUSH+.75,t))},L={lg:f.lg,push:f.push};
+    run("advect",vel.w,vel.r,vel.r,{keep:1});vel.flip();
+    run("force",vel.w,vel.r,dye.r,f);vel.flip();
+    run("curl",crl,vel.r);run("vort",vel.w,crl,vel.r);vel.flip();
+    run("div",dvg,vel.r,null,L);
+    for(let i=0;i<24;i++){run("press",prs.w,prs.r,dvg);prs.flip()}
+    run("grad",vel.w,prs.r,vel.r);vel.flip();
+    run("move",dye.w,vel.r,dye.r,{...L,keep:1-DT*(.12+1.6*sm(2,2.8,t))});dye.flip();
+    run("dye",dye.w,dye.r,null,f);dye.flip();
+    t+=DT};
+  box.appendChild(c);logo.style.animation="none";logo.style.opacity=0;
+  let start,last=0;
+  const step=now=>{
+    start??=now+1300;
+    if(!c.isConnected||t>=END){logo.style.opacity=logo.style.transform=logo.style.filter="";c.remove();g.getExtension("WEBGL_lose_context")?.loseContext();return}
+    if(now>=start){
+      // 느린 기기에서는 한 번에 최대 3칸만 계산하고 밀린 시간은 버린다
+      last=last||now;let k=Math.min(3,Math.round((now-last)/1000/DT));if(k){last=now;while(k--)sim()}
+      run("show",null,dye.r,null,{fade:1-sm(2.2,END-.05,t)});
+      const a=sm(PUSH-.3,PUSH+.08,t);
+      logo.style.opacity=a;logo.style.transform=`scale(${size()})`;
+      logo.style.filter=`brightness(0) invert(${.68+.25*sm(PUSH-.1,PUSH+.4,t)}) blur(${(4*(1-sm(PUSH-.3,PUSH+.15,t))).toFixed(2)}px)`}
+    requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+}
 const SPORTS=["헬스","수영","골프","필라테스"];
 const SPORT_BG={헬스:"#ffc285",수영:"#b5e0ff",골프:"#cbee9c",필라테스:"#ffee8a"};
 const H0=6,H1=21;
@@ -397,6 +503,7 @@ function render(){
  if(!S.role){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><h1 class=intro aria-label="PT Scheduler">${[..."PT Scheduler"].map((c,i)=>`<i aria-hidden=true style="animation-delay:${.2+i*.06}s">${c}</i>`).join("")}</h1><p class=brands><span>DREAM RUN</span><span>BLACK FISH</span><span>Tempo di All</span></p>
   <form id=lf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=le placeholder="핸드폰번호 또는 이메일" autocomplete=username required><input id=lp type=password placeholder="비밀번호" autocomplete=current-password required><button>로그인</button></form>
   <div class=row><button disabled>투숙객 (준비 중)</button></div></div>`;
+  smoke(app.querySelector(".hero .logo"));
   $("#lf").onsubmit=async e=>{e.preventDefault();const{error}=await sb.auth.signInWithPassword({email:loginEmail($("#le").value),password:$("#lp").value});
    if(error)return alert("로그인하지 못했습니다. 아이디와 비밀번호를 확인하세요.");
    try{await signedIn()}catch(err){alert("데이터를 불러오지 못했습니다: "+err.message)}render()};return}
