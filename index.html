@@ -198,12 +198,15 @@ table.sch td[data-n]{cursor:pointer;background-image:linear-gradient(225deg,#d92
 @keyframes rise{from{opacity:0;transform:translateY(.5em);filter:blur(8px)}to{opacity:1;transform:none;filter:blur(0)}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 @keyframes burst{
- 0%{opacity:0;transform:translateY(calc(50vh - 70px)) scale(.15);filter:blur(14px)}
- 30%{opacity:1;transform:translateY(calc(50vh - 70px)) scale(1.85);filter:blur(0) drop-shadow(0 0 22px rgba(255,230,210,.55))}
- 62%{opacity:1;transform:translateY(calc(50vh - 70px)) scale(1.65);filter:drop-shadow(0 0 6px rgba(255,230,210,.25))}
+ 0%{opacity:0;transform:translateY(var(--mid,30vh)) scale(.15);filter:blur(14px)}
+ 30%{opacity:1;transform:translateY(var(--mid,30vh)) scale(1.85);filter:blur(0) drop-shadow(0 0 22px rgba(255,230,210,.55))}
+ 62%{opacity:1;transform:translateY(var(--mid,30vh)) scale(1.65);filter:drop-shadow(0 0 6px rgba(255,230,210,.25))}
  100%{opacity:1;transform:none;filter:none}}
 @keyframes flash{0%{opacity:0;transform:scale(.1)}30%{opacity:1}100%{opacity:0;transform:scale(6)}}
 @keyframes ring{0%{opacity:0;transform:scale(.1)}20%{opacity:.9}100%{opacity:0;transform:scale(5)}}
+/* 로고는 제목 위에 함께 두고, 낮은 화면에서는 간격을 줄여 한 화면에 담는다 */
+.hero{min-height:100dvh}.hero .logo{position:relative;top:auto;margin-bottom:28px}.hero .logo img{display:block;margin:auto}
+@media(max-height:700px){.hero{padding:16px 24px}.hero .logo{margin-bottom:14px}.hero h1{font-size:42px;margin-bottom:6px}.hero p.brands{margin-bottom:20px}.brands span{line-height:1.7}.hero .row{margin:4px 0}.hero button{padding:12px 34px}.hero input{padding:11px 20px}}
 </style>
 </head>
 <body>
@@ -395,6 +398,8 @@ function render(){
  if(!S.role){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><h1 class=intro aria-label="PT Scheduler">${[..."PT Scheduler"].map((c,i)=>`<i aria-hidden=true style="animation-delay:${1.8+i*.06}s">${c}</i>`).join("")}</h1><p class=brands><span>DREAM RUN</span><span>BLACK FISH</span><span>Tempo di All</span></p>
   <form id=lf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=le placeholder="핸드폰번호 또는 이메일" autocomplete=username required><input id=lp type=password placeholder="비밀번호" autocomplete=current-password required><button>로그인</button></form>
   <div class=row><button disabled>투숙객 (준비 중)</button></div></div>`;
+  // 로고가 화면 가운데에서 퍼지도록 실제 위치와의 거리를 잰다
+  const lg=app.querySelector(".hero .logo");lg.style.setProperty("--mid",innerHeight/2-lg.offsetTop-lg.offsetHeight/2+"px");
   $("#lf").onsubmit=async e=>{e.preventDefault();const{error}=await sb.auth.signInWithPassword({email:loginEmail($("#le").value),password:$("#lp").value});
    if(error)return alert("로그인하지 못했습니다. 아이디와 비밀번호를 확인하세요.");
    try{await signedIn()}catch(err){alert("데이터를 불러오지 못했습니다: "+err.message)}render()};return}
