@@ -272,6 +272,24 @@ label,.eyebrow,.card small{color:#7d7262}
  .gsum .eyebrow,.gsum dt{display:none}.gsum dl{display:flex;flex-wrap:wrap;gap:0 8px;margin:0;font-size:14px}.gsum dd:last-child{flex-basis:100%;text-align:left;font-size:17px}.guest #go{width:auto;padding:13px 20px}}
 @media(max-width:800px){.panel.guest{padding:10px 10px 30px}.ghead{margin-bottom:26px}.gsport button{min-height:104px;padding:16px}.gsport b{font-size:21px}.gtr{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gtr button{padding:12px 10px;gap:10px}.gtr i{width:36px;height:36px;font-size:15px}.gtr em{display:none}
  .gs{padding:20px 0 26px}.gpart{grid-template-columns:minmax(0,1fr);gap:6px}.gpart>small{padding:0}.gpart>div{grid-template-columns:repeat(4,minmax(0,1fr))}.ginfo{grid-template-columns:minmax(0,1fr)}}
+/* 주간 시간표와 ON/OFF 표: 먹색 바탕 위에 종목 색 카드 */
+.panel:has(.tt){background:rgba(255,255,255,.04);color:#e9e5dc;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.panel:has(.tt) h1,.panel:has(.tt) h2{color:#f3efe6}.panel:has(.tt) label,.panel:has(.tt) p{color:#aaa497}.panel:has(.tt) p b{color:#e9e5dc}
+.panel:has(.tt) .chip,.panel:has(.tt) .sec,.panel:has(.tt) select{background:rgba(255,255,255,.08);color:#e9e5dc;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.panel:has(.tt) .chip:hover,.panel:has(.tt) .sec:hover{background:rgba(255,255,255,.16);color:#fff}
+.panel:has(.tt) select option{background:#1d1e22;color:#e9e5dc}
+.panel:has(.tt) .chip.on{background:#f3ede1;color:#1d1b19;box-shadow:none}
+.scroll:has(.tt),.scroll:has(.grid){background:#191a1e;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);scrollbar-color:rgba(255,255,255,.28) transparent}
+.tt th,.tt td,.grid th,.grid td{border-color:rgba(255,255,255,.08)}
+.tt tr:first-child th,.tt td.h,.grid tr:first-child th,.grid tr:not(:first-child) th{background:#212227;color:#f0ece3;border-color:rgba(255,255,255,.12)}
+.tt tr:first-child th.hol,.grid tr:first-child th.hol{color:#ff9d9d}.tt tr:first-child th.sat,.grid tr:first-child th.sat{color:#a9c8f5}
+.now{background:rgba(200,174,124,.1)}.tt tr.nowrow td::after{background:#e2b867}
+.cell{color:#1a1816}.cell button{color:#1a1816;opacity:.55}.cell button:hover{opacity:1}
+.cell.due-cell{box-shadow:inset 0 0 0 2px #e5324c}
+.add{color:#a09a8d}.add:hover{background:#f3ede1;color:#1d1b19}
+.note{background:rgba(255,255,255,.1);color:#e9e5dc}
+.on-c{background:#191a1e;color:#e9e5dc}.off-c{background:#34343a;color:#a09a8d}.bk-c{background:#c8ae7c;color:#1a1816}.cell2 span{color:#f3efe6}
+@media(max-width:800px){.cell button{color:#1a1816}.panel:has(.tt){box-shadow:none;border-top:1px solid rgba(255,255,255,.1)}}
 </style>
 </head>
 <body>
@@ -388,7 +406,7 @@ vec2 shove(vec2 p){float b=boxd(p);return normalize(vec2(p.x*.6,p.y)+1e-4)*push*
   requestAnimationFrame(step);
 }
 const SPORTS=["헬스","수영","골프","필라테스"];
-const SPORT_BG={헬스:"#f3c391",수영:"#b9d6ea",골프:"#cbdca2",필라테스:"#f3e09a"};
+const SPORT_BG={헬스:"#e9b27c",수영:"#a5c9e2",골프:"#bfd28f",필라테스:"#ecd58a"};
 const H0=6,H1=21;
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,"0");
