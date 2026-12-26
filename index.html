@@ -195,10 +195,9 @@ table.sch td[data-n]{cursor:pointer;background-image:linear-gradient(225deg,#d92
 @keyframes rise{from{opacity:0;transform:translateY(.5em);filter:blur(8px)}to{opacity:1;transform:none;filter:blur(0)}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 @keyframes emerge{
- 0%{opacity:0;transform:scale(.55);filter:brightness(0) invert(.93) blur(16px)}
- 40%{opacity:.85;filter:brightness(0) invert(.93) blur(4px)}
- 70%{opacity:1;transform:scale(1.16);filter:brightness(0) invert(.93) blur(0) drop-shadow(0 0 16px rgba(220,232,255,.7))}
- 100%{opacity:1;transform:none;filter:brightness(0) invert(.93) blur(0) drop-shadow(0 0 0 transparent)}}
+ 0%{opacity:0;transform:scale(.42);filter:brightness(0) invert(.93) blur(12px)}
+ 40%{opacity:.85}
+ 100%{opacity:1;transform:none;filter:brightness(0) invert(.93) blur(0)}}
 .hero .logo canvas{position:absolute;left:50%;top:50%;pointer-events:none;z-index:1}
 /* 로고는 제목 위에 함께 두고, 낮은 화면에서는 간격을 줄여 한 화면에 담는다 */
 .hero{min-height:100dvh}.hero .logo{position:relative;top:auto;margin-bottom:28px}.hero .logo img{display:block;margin:auto}
@@ -288,8 +287,8 @@ vec2 shove(vec2 p){float b=boxd(p);return normalize(vec2(p.x*.6,p.y)+1e-4)*push*
     for(const n in f)f[n].length===24?g.uniform4fv(q.at(n),f[n]):f[n].length?g.uniform3fv(q.at(n),f[n]):g.uniform1f(q.at(n),f[n]);
     g.drawArrays(g.TRIANGLES,0,3)};
   const FRAME=1/60,SPEED=2.3,DT=FRAME*SPEED,END=2.5,PUSH=1,sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
-  // 로고 크기: 멀리(뒤)에서 다가와 살짝 커졌다가 제자리로
-  const size=()=>.42+.72*sm(PUSH-.3,PUSH+.7,t)-.14*sm(PUSH+.7,PUSH+1.45,t);
+  // 로고 크기: 멀리(뒤)에서 다가와 제 크기에서 멈춘다 (더 커지지 않음)
+  const size=()=>.42+.58*sm(PUSH-.3,PUSH+1.05,t);
   // 연기 크기는 로고 너비에 맞춘다
   const cw=logo.offsetWidth*2.5,ch=cw/A,hw=logo.offsetWidth/2/ch,hh=logo.offsetHeight/2/ch;
   c.style.cssText=`width:${cw}px;height:${ch}px;margin:${-ch/2}px 0 0 ${-cw/2}px`;
@@ -320,7 +319,7 @@ vec2 shove(vec2 p){float b=boxd(p);return normalize(vec2(p.x*.6,p.y)+1e-4)*push*
       run("show",null,dye.r,null,{fade:1-sm(1.55,END-.05,t)});
       const a=sm(PUSH-.3,PUSH+.08,t);
       logo.style.opacity=a;logo.style.transform=`scale(${size()})`;
-      logo.style.filter=`brightness(0) invert(${.68+.25*sm(PUSH-.1,PUSH+.4,t)}) blur(${(4*(1-sm(PUSH-.3,PUSH+.15,t))).toFixed(2)}px)`}
+      logo.style.filter=`brightness(0) invert(${.68+.25*sm(PUSH-.1,PUSH+.4,t)}) blur(${(9*(1-sm(PUSH-.1,PUSH+1.05,t))).toFixed(2)}px)`}
     requestAnimationFrame(step)};
   requestAnimationFrame(step);
 }
