@@ -603,7 +603,7 @@ function timetable(p){
  const bs=db.bookings.filter(b=>active(b)&&b.status!=="완료"||b.status==="완료");
  p.innerHTML+=`${!one?`<div class="row sports">${["전체",...SPORTS].map(s=>`<span class="chip ${S.sport==s?"on":""}" data-f=${s}>${s}</span>`).join("")}</div>`:""}
  <div class=tools><div class="row weeknav"><button class=sec id=pv>이전 주</button><button class=sec id=td>오늘</button><button class=sec id=nx>다음 주</button></div>
- <div class=row><label style="margin:0">강사</label><select id=tr style="width:auto"><option value=0>전체 강사</option>${db.trainers.map(t=>`<option value=${t.id} ${t.id==one?"selected":""}>${esc(tfull(t))}</option>`).join("")}</select></div></div>
+ <div class=row><label style="margin:0">강사</label><select id=tr style="width:auto"><option value=0>전체 강사</option>${[...db.trainers].sort((a,b)=>(b.id==S.me)-(a.id==S.me)).map(t=>`<option value=${t.id} ${t.id==one?"selected":""}>${esc(tfull(t))}${t.id==S.me?" (나)":""}</option>`).join("")}</select></div></div>
  <div class=scroll><table class=tt><tr><th></th>${days.map(d=>dayHead(d).replace('<th class="',`<th data-day=${fmt(d)} class="${fmt(d)===wide?"w ":""}`)).join("")}</tr>
  ${[...Array(H1-H0+1)].map((_,i)=>{const h=H0+i;return `<tr class="${S.week===0&&h===now.getHours()?"nowrow":""}" style="--now:${now.getMinutes()/.6}%"><td class=h>${pad(h)}:00</td>${days.map(d=>{const ds=fmt(d);
   const list=bs.filter(b=>b.date==ds&&b.hour==h&&b.status!=="취소"&&(one?b.trainerId==one||(b.trainerId==ROOM&&isPilates(one)):S.sport==="전체"||b.sport===S.sport)).sort((a,b)=>(a.min||0)-(b.min||0));
