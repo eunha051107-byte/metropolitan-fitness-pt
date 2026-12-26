@@ -168,6 +168,14 @@ table.sch td[data-n]{cursor:pointer;background-image:linear-gradient(225deg,#d92
 .hero .logo img{height:56px;filter:brightness(0) invert(.93)}
 @media(max-width:800px){.logo img{height:30px}.hero .logo img{height:44px}}
 .hero h1{margin-bottom:48px}
+/* 모바일 시간표: 화면에 꽉 차게 */
+@media(max-width:800px){
+ .layout:has(.tt){padding:0;gap:6px}.layout:has(.tt) .side,.layout:has(.tt) .tabs{margin-left:8px;margin-right:8px}.layout:has(.tt) .side{width:auto;align-self:stretch}.layout:has(.tt) .tabs{margin-bottom:6px}
+ .panel:has(.tt){padding:8px 0 0;border-radius:0;min-height:0}.panel:has(.tt)>:not(.scroll){margin-left:8px;margin-right:8px}
+ .panel:has(.tt)>.eyebrow,.panel:has(.tt)>h1{display:none}
+ .panel:has(.tt) .row{margin-top:6px;margin-bottom:6px}.panel:has(.tt) .weeknav button,.panel:has(.tt) select{padding-top:8px;padding-bottom:8px}
+ .panel .scroll:has(.tt){border-radius:0;max-height:calc(100vh - 60px);max-height:calc(100dvh - 60px)}
+}
 </style>
 </head>
 <body>
