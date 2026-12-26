@@ -184,13 +184,13 @@ table.sch td[data-n]{cursor:pointer;background-image:linear-gradient(225deg,#d92
  .panel:has(.tt) .weeknav button,.panel:has(.tt) select{padding-top:5px;padding-bottom:5px;font-size:13px}.panel:has(.tt) select{padding-left:12px;padding-right:12px}
  .panel .scroll:has(.tt){border-radius:0;max-height:calc(100vh - 50px);max-height:calc(100dvh - 50px)}
 }
-/* 로그인 화면: 제목과 업체 이름이 나온 뒤, 마지막에 로고가 연기 속에서 드러난다 */
+/* 로그인 화면: 제목 → 업체 이름 → 연기 순서로 나오고, 마지막에 로고가 연기 속에서 드러난다 */
 .hero{position:relative;overflow:hidden}
 @media(prefers-reduced-motion:no-preference){
- .intro i,.brands span{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
- .brands span:nth-child(1){animation-delay:1.3s}.brands span:nth-child(2){animation-delay:1.55s}.brands span:nth-child(3){animation-delay:1.8s}
- .hero form,.hero .row{animation:fadein .8s ease-out 1.2s both}
- .hero .logo img{animation:emerge 1.4s cubic-bezier(.3,.1,.25,1) .8s both}}
+ .intro i,.brands span{animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+ .brands span:nth-child(1){animation-delay:.5s}.brands span:nth-child(2){animation-delay:.62s}.brands span:nth-child(3){animation-delay:.74s}
+ .hero form,.hero .row{animation:fadein .6s ease-out .8s both}
+ .hero .logo img{animation:emerge 1.4s cubic-bezier(.3,.1,.25,1) 1.6s both}}
 .intro i{display:inline-block;font-style:normal;white-space:pre}
 @keyframes rise{from{opacity:0;transform:translateY(.5em);filter:blur(8px)}to{opacity:1;transform:none;filter:blur(0)}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
@@ -306,7 +306,7 @@ vec2 shove(vec2 p){float b=boxd(p);return normalize(vec2(p.x*.6,p.y)+1e-4)*push*
   box.appendChild(c);logo.style.animation="none";logo.style.opacity=0;
   let start,last=0;
   const step=now=>{
-    start??=now+250;
+    start??=now+1050;
     if(!c.isConnected||t>=END){logo.style.opacity=logo.style.transform=logo.style.filter="";c.remove();g.getExtension("WEBGL_lose_context")?.loseContext();return}
     if(now>=start){
       // 화면 주사율과 상관없이 초당 60칸. 느린 기기에서는 한 번에 최대 3칸만 계산하고 밀린 시간은 버린다
@@ -500,7 +500,7 @@ function render(){
  const app=$("#app");
  const key=[view,S.tab,S.tt,S.week].join(),pos=key===S.key?[...app.querySelectorAll(".scroll")].map(e=>[e.scrollLeft,e.scrollTop]):[];
  setTimeout(()=>{S.key=[view,S.tab,S.tt,S.week].join();app.querySelectorAll(".scroll").forEach((e,i)=>{if(pos[i]){e.scrollLeft=pos[i][0];e.scrollTop=pos[i][1]}})});
- if(!S.role){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><h1 class=intro aria-label="PT Scheduler">${[..."PT Scheduler"].map((c,i)=>`<i aria-hidden=true style="animation-delay:${.2+i*.06}s">${c}</i>`).join("")}</h1><p class=brands><span>DREAM RUN</span><span>BLACK FISH</span><span>Tempo di All</span></p>
+ if(!S.role){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><h1 class=intro aria-label="PT Scheduler">${[..."PT Scheduler"].map((c,i)=>`<i aria-hidden=true style="animation-delay:${.1+i*.035}s">${c}</i>`).join("")}</h1><p class=brands><span>DREAM RUN</span><span>BLACK FISH</span><span>Tempo di All</span></p>
   <form id=lf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=le placeholder="핸드폰번호 또는 이메일" autocomplete=username required><input id=lp type=password placeholder="비밀번호" autocomplete=current-password required><button>로그인</button></form>
   <div class=row><button disabled>투숙객 (준비 중)</button></div></div>`;
   smoke(app.querySelector(".hero .logo"));
