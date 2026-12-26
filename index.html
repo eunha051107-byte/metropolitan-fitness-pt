@@ -184,6 +184,26 @@ table.sch td[data-n]{cursor:pointer;background-image:linear-gradient(225deg,#d92
  .panel:has(.tt) .weeknav button,.panel:has(.tt) select{padding-top:5px;padding-bottom:5px;font-size:13px}.panel:has(.tt) select{padding-left:12px;padding-right:12px}
  .panel .scroll:has(.tt){border-radius:0;max-height:calc(100vh - 50px);max-height:calc(100dvh - 50px)}
 }
+/* 로그인 화면: 로고가 가운데서 퍼진 뒤 올라가고, 제목과 업체 이름이 이어진다 */
+.hero{position:relative;overflow:hidden}
+@media(prefers-reduced-motion:no-preference){
+ .hero .logo{animation:burst 2.2s cubic-bezier(.2,.8,.2,1) both;z-index:1}
+ .hero .logo::before,.hero .logo::after{content:"";position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px;border-radius:50%;pointer-events:none;opacity:0}
+ .hero .logo::before{background:radial-gradient(circle,rgba(255,236,220,.55),rgba(188,160,145,.18) 45%,transparent 70%);animation:flash 1.3s ease-out .25s both}
+ .hero .logo::after{border:1px solid rgba(233,214,200,.8);animation:ring 1.4s cubic-bezier(.1,.7,.3,1) .35s both}
+ .intro i,.brands span{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
+ .brands span:nth-child(1){animation-delay:2.6s}.brands span:nth-child(2){animation-delay:2.85s}.brands span:nth-child(3){animation-delay:3.1s}
+ .hero form,.hero .row{animation:fadein .8s ease-out 1.8s both}}
+.intro i{display:inline-block;font-style:normal;white-space:pre}
+@keyframes rise{from{opacity:0;transform:translateY(.5em);filter:blur(8px)}to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes burst{
+ 0%{opacity:0;transform:translateY(calc(50vh - 70px)) scale(.15);filter:blur(14px)}
+ 30%{opacity:1;transform:translateY(calc(50vh - 70px)) scale(1.85);filter:blur(0) drop-shadow(0 0 22px rgba(255,230,210,.55))}
+ 62%{opacity:1;transform:translateY(calc(50vh - 70px)) scale(1.65);filter:drop-shadow(0 0 6px rgba(255,230,210,.25))}
+ 100%{opacity:1;transform:none;filter:none}}
+@keyframes flash{0%{opacity:0;transform:scale(.1)}30%{opacity:1}100%{opacity:0;transform:scale(6)}}
+@keyframes ring{0%{opacity:0;transform:scale(.1)}20%{opacity:.9}100%{opacity:0;transform:scale(5)}}
 </style>
 </head>
 <body>
@@ -372,7 +392,7 @@ function render(){
  const app=$("#app");
  const key=[view,S.tab,S.tt,S.week].join(),pos=key===S.key?[...app.querySelectorAll(".scroll")].map(e=>[e.scrollLeft,e.scrollTop]):[];
  setTimeout(()=>{S.key=[view,S.tab,S.tt,S.week].join();app.querySelectorAll(".scroll").forEach((e,i)=>{if(pos[i]){e.scrollLeft=pos[i][0];e.scrollTop=pos[i][1]}})});
- if(!S.role){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><h1>PT Scheduler</h1><p class=brands><span>DREAM RUN</span><span>BLACK FISH</span><span>Tempo di All</span></p>
+ if(!S.role){app.innerHTML=`<div class=hero><div class=logo><img src=logo.png alt="Metropolitan Fitness Club"></div><h1 class=intro aria-label="PT Scheduler">${[..."PT Scheduler"].map((c,i)=>`<i aria-hidden=true style="animation-delay:${1.8+i*.06}s">${c}</i>`).join("")}</h1><p class=brands><span>DREAM RUN</span><span>BLACK FISH</span><span>Tempo di All</span></p>
   <form id=lf class=row style="flex-direction:column;width:100%;max-width:320px"><input id=le placeholder="핸드폰번호 또는 이메일" autocomplete=username required><input id=lp type=password placeholder="비밀번호" autocomplete=current-password required><button>로그인</button></form>
   <div class=row><button disabled>투숙객 (준비 중)</button></div></div>`;
   $("#lf").onsubmit=async e=>{e.preventDefault();const{error}=await sb.auth.signInWithPassword({email:loginEmail($("#le").value),password:$("#lp").value});
