@@ -203,6 +203,12 @@ table.sch td[data-n]{cursor:pointer;background-image:linear-gradient(225deg,#d92
 /* 로고는 제목 위에 함께 두고, 낮은 화면에서는 간격을 줄여 한 화면에 담는다 */
 .hero{min-height:100dvh}.hero .logo{position:relative;top:auto;margin-bottom:28px}.hero .logo img{display:block;margin:auto}
 @media(max-height:700px){.hero{padding:16px 24px}.hero .logo{margin-bottom:14px}.hero h1{font-size:42px;margin-bottom:6px}.hero p.brands{margin-bottom:20px}.brands span{line-height:1.7}.hero .row{margin:4px 0}.hero button{padding:12px 34px}.hero input{padding:11px 20px}}
+/* 예약 내용 버튼: 한 줄에 같은 너비로 */
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.acts button{margin:0;padding-left:4px;padding-right:4px;white-space:nowrap}
+.acts #no:only-child,.acts #unpay{grid-column:1/-1}
+.modal #logs h2{font-size:18px;margin:20px 0 8px}
+@media(max-width:480px){.modal>div:has(.acts){padding:32px 24px}}
 </style>
 </head>
 <body>
@@ -461,7 +467,7 @@ function showBooking(id){
  const t=db.trainers.find(t=>t.id==b.trainerId);
  const rows=[["일시",`${b.date} ${bspan(b)}`],["종목",b.sport||t?.sport||""],[b.trainerId==ROOM?"유형":"강사",`${t?.org?t.org+" · ":""}${tname(b.trainerId)}`],["이름",b.name],["구분",b.kind||"회원"],["메모",b.memo||"-"],["상태",b.status]];
  if(b.kind==="투숙객")rows.push(["결제",b.paid?"결제 완료":"미결제"]);
- const m=modal(`<h2>예약 내용</h2><dl class=info>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl><div class=row><button id=no>닫기</button>${canEdit(b.trainerId)&&active(b)?`<button class=sec id=edit>수정</button><button class=sec id=cancel>예약 취소</button>`:""}${canEdit(b.trainerId)&&b.kind==="투숙객"&&b.paid?`<button class=sec id=unpay>결제 되돌리기</button>`:""}</div><div id=logs></div>`);
+ const m=modal(`<h2>예약 내용</h2><dl class=info>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl><div class="row acts"><button id=no>닫기</button>${canEdit(b.trainerId)&&active(b)?`<button class=sec id=edit>수정</button><button class=sec id=cancel>예약 취소</button>`:""}${canEdit(b.trainerId)&&b.kind==="투숙객"&&b.paid?`<button class=sec id=unpay>결제 되돌리기</button>`:""}</div><div id=logs></div>`);
  const up=m.querySelector("#unpay");if(up)up.onclick=()=>{m.remove();confirmBox("결제 완료를 되돌릴까요?<br>예약 시간이 지났으면 결제 대기에 다시 올라옵니다.",()=>{const x=db.bookings.find(x=>x.id==id);if(x){x.paid=false;save();render()}})};
  if(S.role==="admin")bookingLogs(id,m.querySelector("#logs"));
  m.querySelector("#no").onclick=()=>m.remove();
